@@ -309,6 +309,14 @@
       new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
     );
     scene.add(missionBeacon);
+
+    // Populate 3D meshes for cars and peds already created by buildWorld()
+    for (const c of cars) {
+      if (!carMeshes.get(c)) carMeshes.set(c, makeCarMesh(c));
+    }
+    for (const p of peds) {
+      if (!pedMeshes.get(p)) pedMeshes.set(p, makePedMesh(p));
+    }
   }
 
   function makeCarMesh(car) {
