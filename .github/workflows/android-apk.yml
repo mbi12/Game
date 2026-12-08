@@ -56,10 +56,29 @@ jobs:
       - name: Import project resources
         run: godot --headless --editor --path . --import --quit
 
+      - name: Verify Android export toolchain
+        run: |
+          godot --version
+          java -version
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 2 -type f | head -20
+
       - name: Export debug APK
         run: |
           mkdir -p build/android
-          godot --headless --path . --export-debug Android build/android/OpenLiberty.apk
+          if ! godot --headless --path . --export-debug Android build/android/OpenLiberty.apk > "$RUNNER_TEMP/godot-export.log" 2>&1; then
+            cat "$RUNNER_TEMP/godot-export.log"
+            details="$(tail -n 16 "$RUNNER_TEMP/godot-export.log" | tr '\n' ' ')"
+            echo "::error title=Godot Android export failed::$details"
+            {
+              echo '### Godot Android export failed'
+              echo '```text'
+              tail -n 40 "$RUNNER_TEMP/godot-export.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/godot-export.log"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
