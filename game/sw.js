@@ -1,7 +1,8 @@
-const CACHE_NAME = 'lifestyle-african-v1';
+const CACHE_NAME = 'lifestyle-african-v2';
 const ASSETS = [
   './',
   './index.html',
+  './three.min.js',
   './game.js',
   './manifest.webmanifest',
   './icon-192.png',
