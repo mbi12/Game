@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#0b0e13" />
+<title>LIFESTYLE AFRICAN — Playable Prototype</title>
+<style>
+  :root {
+    --yellow: #ffb703; --orange: #fb8500; --red: #e35d6a; --green: #2dc653;
+    --blue: #4da3ff; --bg: #0b0e13; --panel: rgba(12,15,20,.88);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; overflow: hidden; position: fixed; inset: 0;
+    background: var(--bg); touch-action: none; overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  body { font-family: 'Arial Black', 'Segoe UI', system-ui, sans-serif; color: #fff; }
+
+  #game { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+
+  /* ===== HUD ===== */
+  #hud { position: absolute; inset: 0; pointer-events: none; }
+
+  #topright {
+    position: absolute; top: 14px; right: 16px; text-align: right;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  }
+  #money {
+    font-size: 30px; color: var(--green); letter-spacing: 1px;
+    text-shadow: 2px 2px 0 #000, 0 0 12px rgba(45,198,83,.35);
+  }
+  #healthwrap {
+    width: 210px; height: 16px; background: rgba(0,0,0,.65);
+    border: 2px solid #000; border-radius: 3px; overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.15);
+  }
+  #health { height: 100%; width: 100%; background: linear-gradient(90deg,#2dc653,#8ee06b); transition: width .2s; }
+  #stars { font-size: 26px; letter-spacing: 4px; text-shadow: 2px 2px 0 #000; height: 30px; }
+  #stars .on { color: var(--yellow); }
+  #stars .off { color: rgba(255,255,255,.22); }
+  #stars.bump { animation: bump .35s; }
+  @keyframes bump { 0%{transform:scale(1)} 40%{transform:scale(1.4)} 100%{transform:scale(1)} }
+
+  #objective {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid rgba(255,255,255,.14);
+    border-left: 4px solid var(--yellow); padding: 8px 18px; border-radius: 4px;
+    font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 700; font-size: 14.5px;
+    letter-spacing: .5px; max-width: 70vw; text-align: center; display: none;
+    text-shadow: 1px 1px 0 #000;
+  }
+  #objective .sub { display: block; font-weight: 400; font-size: 12px; color: #b9c2cf; margin-top: 2px; }
+  #objective.show { display: block; }
+
+  #prompt {
+    position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 1px solid rgba(255,255,255,.2);
+    padding: 8px 20px; border-radius: 30px; font-size: 15px; display: none;
+    font-family: 'Segoe UI', system-ui, sans-serif; font-weight: 700;
+    text-shadow: 1px 1px 0 #000;
+  }
+  #prompt.show { display: block; }
+  #prompt b { color: var(--yellow); }
+
+  #speedo {
+    position: absolute; bottom: 20px; right: 20px; text-align: right; display: none;
+    font-size: 44px; color: #fff; text-shadow: 3px 3px 0 #000;
+  }
+  #speedo.show { display: block; }
+  #speedo small { font-size: 15px; color: var(--yellow); display: block; letter-spacing: 2px; }
+  #cartype { font-size: 12px; color: #b9c2cf; font-family: 'Segoe UI', sans-serif; }
+
+  #minimapwrap {
+    position: absolute; bottom: 16px; left: 16px; width: 184px; height: 184px;
+    border: 3px solid rgba(255,255,255,.25); border-radius: 8px; overflow: hidden;
+    background: #10141b; box-shadow: 0 4px 18px rgba(0,0,0,.6);
+  }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #minimaplabel {
+    position: absolute; bottom: 204px; left: 16px; font-size: 11px; letter-spacing: 2px;
+    color: var(--yellow); text-shadow: 1px 1px 0 #000; font-family: 'Segoe UI', sans-serif; font-weight: 700;
+  }
+
+  #toast {
+    position: absolute; top: 34%; left: 50%; transform: translateX(-50%);
+    font-size: 34px; color: var(--yellow); text-shadow: 3px 3px 0 #000;
+    opacity: 0; transition: opacity .3s; text-align: center; letter-spacing: 1px;
+  }
+  #toast.show { opacity: 1; }
+  #toast .sub { display: block; font-size: 16px; color: #fff; }
+
+  #clock {
+    position: absolute; top: 14px; left: 16px; font-size: 14px; color: #cfd6e0;
+    background: var(--panel); padding: 6px 12px; border-radius: 4px;
+    border: 1px solid rgba(255,255,255,.12); font-family: 'Segoe UI', sans-serif; font-weight: 700;
+  }
+  #radioinfo {
+    position: absolute; bottom: 210px; left: 16px; font-size: 12px; color: var(--blue);
+    font-family: 'Segoe UI', sans-serif; font-weight: 700; text-shadow: 1px 1px 0 #000; display: none;
+  }
+  #radioinfo.show { display: block; }
+
+  /* ===== Overlays ===== */
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 10;
+    background: radial-gradient(ellipse at center, rgba(11,14,19,.55) 0%, rgba(11,14,19,.92) 100%);
+    text-align: center; padding: 24px;
+  }
+  .overlay.hidden { display: none; }
+
+  .gametitle {
+    font-size: clamp(42px, 9vw, 96px); font-weight: 900; letter-spacing: 3px;
+    background: linear-gradient(180deg, #ffd166 10%, #ffb703 45%, #fb8500 90%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-transform: uppercase; line-height: .95;
+    filter: drop-shadow(4px 4px 0 rgba(0,0,0,.85));
+  }
+  .gametitle span { display: block; font-size: .48em; letter-spacing: 10px; color: #fff;
+    -webkit-text-fill-color: #fff; text-shadow: 3px 3px 0 #000; margin-top: 8px; }
+  .subtitle { font-family: 'Segoe UI', sans-serif; color: #c9d1dd; margin-top: 14px; font-size: 15px; font-weight: 600; }
+  .subtitle b { color: var(--yellow); }
+
+  .controls {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px; margin-top: 26px; max-width: 680px; width: 100%;
+  }
+  .ctl {
+    background: rgba(20,25,33,.85); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 8px; padding: 8px 10px; font-family: 'Segoe UI', sans-serif; font-size: 13px;
+    color: #b9c2cf; display: flex; align-items: center; gap: 10px; text-align: left;
+  }
+  .ctl kbd {
+    background: #000; border: 1px solid #444; border-bottom-width: 3px; border-radius: 5px;
+    color: var(--yellow); font-family: inherit; font-weight: 800; padding: 3px 8px; font-size: 12.5px;
+    min-width: 34px; text-align: center;
+  }
+
+  .btn {
+    margin-top: 30px; font-family: 'Arial Black', sans-serif; font-size: 22px; letter-spacing: 2px;
+    padding: 16px 54px; border: none; border-radius: 6px; cursor: pointer;
+    background: linear-gradient(180deg, #ffd166, #fb8500); color: #14100a;
+    box-shadow: 0 5px 0 #9c4a00, 0 10px 24px rgba(0,0,0,.5); text-transform: uppercase;
+    transition: transform .08s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9c4a00; }
+  .btn.secondary { background: linear-gradient(180deg,#2a3342,#1a212c); color: #cfd6e0; box-shadow: 0 5px 0 #0a0d12, 0 10px 24px rgba(0,0,0,.5); font-size: 15px; padding: 12px 30px; margin-top: 14px; }
+  .hint { margin-top: 16px; font-family: 'Segoe UI', sans-serif; font-size: 12.5px; color: #7d8797; }
+
+  .bigmsg {
+    font-size: clamp(54px, 12vw, 120px); font-weight: 900; letter-spacing: 6px; text-transform: uppercase;
+    text-shadow: 5px 5px 0 #000;
+  }
+  #msgBusted .bigmsg { color: var(--blue); }
+  #msgWasted .bigmsg { color: var(--red); }
+  .bigsub { font-family: 'Segoe UI', sans-serif; font-size: 16px; color: #c9d1dd; margin-top: 10px; }
+
+  #pauseMenu h2 { font-size: 40px; letter-spacing: 4px; color: var(--yellow); text-shadow: 3px 3px 0 #000; }
+  #footerlink {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+    font-family: 'Segoe UI', sans-serif; font-size: 11.5px; color: #6c7686; z-index: 11;
+  }
+  #footerlink a { color: #8b95a5; }
+
+  /* ================= touch controls (phones / tablets) ================= */
+  #touchHint, #rotateHint { display: none; }
+  html.touch #touchHint { display: block; }
+  @media (orientation: portrait) { html.touch #rotateHint { display: block; } }
+  html.touch .controls { display: none; }   /* keyboard grid is desktop-only */
+
+  #touchUI {
+    display: none; position: absolute; inset: 0; z-index: 15; pointer-events: none;
+  }
+  html.touch.playing #touchUI { display: block; }
+
+  /* floating joystick — touch anywhere on the left half */
+  #joyZone {
+    position: absolute; left: 0; bottom: 0; width: 48%; height: 62%;
+    pointer-events: auto; touch-action: none;
+  }
+  #joyHint {
+    position: absolute; left: 26px; bottom: 96px; width: 112px; height: 112px;
+    border-radius: 50%; border: 2px dashed rgba(255,255,255,.16);
+    background: rgba(255,255,255,.03); pointer-events: none;
+  }
+  #joyBase {
+    position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px;
+    border-radius: 50%; background: rgba(255,255,255,.07);
+    border: 2px solid rgba(255,255,255,.28); display: none; pointer-events: none;
+  }
+  #joyBase.on { display: block; }
+  #joyKnob {
+    position: absolute; left: 50%; top: 50%; width: 58px; height: 58px;
+    margin: -29px 0 0 -29px; border-radius: 50%;
+    background: rgba(255,255,255,.30); border: 2px solid rgba(255,255,255,.55);
+    box-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+
+  /* action buttons — right thumb */
+  .tbtn {
+    position: absolute; pointer-events: auto; touch-action: none;
+    border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+    background: rgba(14,18,25,.72); color: #fff; font-size: 26px;
+    display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent; z-index: 16;
+    box-shadow: 0 4px 12px rgba(0,0,0,.55); cursor: pointer;
+    font-family: inherit; padding: 0; line-height: 1;
+  }
+  .tbtn.held, .tbtn:active {
+    background: rgba(255,183,3,.38); border-color: #ffb703; transform: scale(.93);
+  }
+  #tEnter {
+    right: calc(16px + env(safe-area-inset-right, 0px));
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+    width: 78px; height: 78px; font-size: 32px;
+    border-color: rgba(255,183,3,.65);
+  }
+  #tPunch {
+    right: calc(24px + env(safe-area-inset-right, 0px));
+    bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+    width: 62px; height: 62px;
+  }
+  #tBrake {
+    right: calc(110px + env(safe-area-inset-right, 0px));
+    bottom: calc(34px + env(safe-area-inset-bottom, 0px));
+    width: 62px; height: 62px;
+  }
+  #tRun {
+    right: calc(118px + env(safe-area-inset-right, 0px));
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    width: 62px; height: 62px;
+  }
+  .tbtn.small { width: 42px; height: 42px; border-radius: 12px; font-size: 17px; }
+  #tPause {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+  #tRadio {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: calc(58px + env(safe-area-inset-right, 0px));
+  }
+
+  /* HUD re-flow so nothing collides with thumbs or notches */
+  html.touch #topright {
+    top: calc(54px + env(safe-area-inset-top, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    gap: 4px;
+  }
+  html.touch #money { font-size: 20px; }
+  html.touch #healthwrap { width: 140px; height: 12px; }
+  html.touch #stars { font-size: 18px; height: 20px; letter-spacing: 3px; }
+  html.touch #objective {
+    top: calc(132px + env(safe-area-inset-top, 0px));
+    left: 10px; right: 10px; transform: none; max-width: none;
+    font-size: 13px; padding: 6px 10px;
+  }
+  html.touch #minimaplabel { display: none; }
+  html.touch #minimapwrap {
+    top: calc(174px + env(safe-area-inset-top, 0px));
+    bottom: auto; left: calc(10px + env(safe-area-inset-left, 0px));
+    width: 118px; height: 118px; border-width: 2px;
+  }
+  html.touch #radioinfo {
+    top: calc(300px + env(safe-area-inset-top, 0px));
+    bottom: auto; left: calc(12px + env(safe-area-inset-left, 0px));
+  }
+  html.touch #speedo {
+    left: 50%; right: auto; transform: translateX(-50%);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    font-size: 26px; text-align: center;
+  }
+  html.touch #speedo small { font-size: 10px; letter-spacing: 1px; }
+  html.touch #cartype { font-size: 10px; }
+  html.touch #prompt { bottom: auto; top: 48%; }
+  html.touch #clock { font-size: 12px; padding: 5px 9px; }
+  html.touch #footerlink { display: none; }
+
+  /* short landscape phones (e.g. 640×360) */
+  @media (max-height: 430px) {
+    html.touch #topright { top: calc(50px + env(safe-area-inset-top, 0px)); }
+    html.touch #money { font-size: 18px; }
+    html.touch #healthwrap { width: 120px; height: 11px; }
+    html.touch #stars { font-size: 16px; height: 18px; }
+    html.touch #objective { top: calc(120px + env(safe-area-inset-top, 0px)); font-size: 12px; padding: 5px 8px; }
+    html.touch #minimapwrap { width: 92px; height: 92px; top: calc(158px + env(safe-area-inset-top, 0px)); }
+    html.touch #radioinfo { display: none; }
+    html.touch #joyHint { width: 92px; height: 92px; bottom: 76px; left: 20px; }
+  }
+  @media (max-width: 380px) {
+    html.touch #money { font-size: 19px; }
+    html.touch #tEnter { width: 70px; height: 70px; font-size: 28px; }
+    html.touch #tPunch, html.touch #tBrake, html.touch #tRun { width: 56px; height: 56px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="clock">GABORONE · 12:00</div>
+  <div id="topright">
+    <div id="money">P0</div>
+    <div id="healthwrap"><div id="health"></div></div>
+    <div id="stars"></div>
+  </div>
+  <div id="objective"></div>
+  <div id="prompt"></div>
+  <div id="speedo"><span id="speedval">0</span><small>KM/H</small><span id="cartype"></span></div>
+  <div id="minimaplabel">GABORONE</div>
+  <div id="minimapwrap"><canvas id="minimap" width="178" height="178"></canvas></div>
+  <div id="radioinfo"></div>
+  <div id="toast"></div>
+</div>
+
+<!-- TOUCH CONTROLS (shown only on touch devices while playing) -->
+<div id="touchUI" aria-hidden="true">
+  <div id="joyZone">
+    <div id="joyHint"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+  </div>
+  <button class="tbtn" id="tRun" type="button" aria-label="Sprint">⚡</button>
+  <button class="tbtn" id="tPunch" type="button" aria-label="Punch">👊</button>
+  <button class="tbtn" id="tBrake" type="button" aria-label="Handbrake">✋</button>
+  <button class="tbtn" id="tEnter" type="button" aria-label="Enter or exit vehicle">🚗</button>
+  <button class="tbtn small" id="tRadio" type="button" aria-label="Radio">📻</button>
+  <button class="tbtn small" id="tPause" type="button" aria-label="Pause">⏸</button>
+</div>
+
+<!-- START -->
+<div class="overlay" id="menuStart">
+  <div class="gametitle">Lifestyle<span>African</span></div>
+  <div class="subtitle">A <b>Botswana</b> open-world prototype · Gaborone is waiting.</div>
+  <div class="controls">
+    <div class="ctl"><kbd>WASD</kbd> Move / Drive</div>
+    <div class="ctl"><kbd>E</kbd> Enter / exit vehicle</div>
+    <div class="ctl"><kbd>Space</kbd> Brake / handbrake</div>
+    <div class="ctl"><kbd>Shift</kbd> Sprint</div>
+    <div class="ctl"><kbd>F</kbd> Punch</div>
+    <div class="ctl"><kbd>R</kbd> Radio station</div>
+    <div class="ctl"><kbd>M</kbd> Mute audio</div>
+    <div class="ctl"><kbd>Esc</kbd> Pause · <kbd>H</kbd> Help</div>
+  </div>
+  <button class="btn" id="btnPlay">Play</button>
+  <button class="btn secondary" id="btnContinue" style="display:none">Continue saved game</button>
+  <div class="hint">Steal a ride · run jobs · don't get busted by the SAPS.</div>
+  <div class="hint" id="touchHint">Touch controls: <b>left side</b> = joystick · <b>right side</b> = drive &amp; action buttons</div>
+  <div class="hint" id="rotateHint">📱 Rotate your phone to landscape for the best view</div>
+</div>
+
+<!-- PAUSE -->
+<div class="overlay hidden" id="pauseMenu">
+  <h2>PAUSED</h2>
+  <button class="btn" id="btnResume">Resume</button>
+  <button class="btn secondary" id="btnSave">Save game</button>
+  <button class="btn secondary" id="btnQuit">Quit to menu</button>
+</div>
+
+<!-- BUSTED / WASTED -->
+<div class="overlay hidden" id="msgBusted">
+  <div class="bigmsg">Busted</div>
+  <div class="bigsub">The SAPS caught you. They took 10% of your cash.</div>
+</div>
+<div class="overlay hidden" id="msgWasted">
+  <div class="bigmsg">Wasted</div>
+  <div class="bigsub">You woke up at the hospital. Medical bills: P100.</div>
+</div>
+
+<div id="footerlink"><a href="/">← back to project preview</a> · prototype build 0.1</div>
+
+<script src="game.js"></script>
+</body>
+</html>

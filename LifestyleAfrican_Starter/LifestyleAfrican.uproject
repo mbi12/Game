@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Category": "Games",
+  "Description": "LIFESTYLE AFRICAN - Created in Botswana by Aldrige & Mbiganyi",
+  "Modules": [
+    {
+      "Name": "LifestyleAfrican",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ]
+}

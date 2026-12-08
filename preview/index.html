@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LIFESTYLE AFRICAN — Project Preview</title>
+<style>
+  :root {
+    --bg: #0b0e13;
+    --panel: #12161d;
+    --panel2: #171c25;
+    --border: #232a36;
+    --text: #e6eaf0;
+    --muted: #8b95a5;
+    --accent: #ffb703;
+    --accent2: #fb8500;
+    --green: #2dc653;
+    --blue: #4da3ff;
+    --mono: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  /* ===== Hero ===== */
+  header {
+    position: relative; min-height: 240px; flex-shrink: 0;
+    display: flex; align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+  }
+  header .bg {
+    position: absolute; inset: 0;
+    background: url('/hero.jpg') center 35% / cover no-repeat;
+    filter: saturate(1.1);
+    transform: scale(1.02);
+  }
+  header .shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(11,14,19,.25) 0%, rgba(11,14,19,.55) 55%, rgba(11,14,19,.95) 100%);
+  }
+  header .title {
+    position: relative; padding: 24px 32px 20px; width: 100%;
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  h1 {
+    font-size: clamp(28px, 4vw, 44px); font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ffd166, #ffb703 40%, #fb8500);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-transform: uppercase; line-height: 1.05;
+  }
+  .tagline { color: #cfd6e0; font-size: 14px; margin-top: 6px; }
+  .tagline b { color: var(--accent); font-weight: 600; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge {
+    background: rgba(18,22,29,.8); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; color: var(--muted);
+    backdrop-filter: blur(6px);
+  }
+  .badge b { color: var(--text); font-weight: 600; }
+  .badge.live::before {
+    content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--green); margin-right: 6px; box-shadow: 0 0 6px var(--green);
+  }
+
+  /* ===== Tabs ===== */
+  nav {
+    display: flex; gap: 4px; padding: 10px 16px 0; flex-shrink: 0;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    color: var(--muted); padding: 10px 18px; font-size: 14px; cursor: pointer;
+    border-radius: 8px 8px 0 0; font-family: inherit; font-weight: 600;
+  }
+  .tab:hover { color: var(--text); background: var(--panel2); }
+  .tab.active {
+    color: var(--accent); background: var(--bg);
+    border-color: var(--border); position: relative; top: 1px;
+  }
+
+  /* ===== Main ===== */
+  main { flex: 1; overflow: hidden; display: none; }
+  main.active { display: flex; }
+
+  /* --- Explorer tab --- */
+  #explorer { flex-direction: row; }
+  #sidebar {
+    width: 300px; min-width: 220px; background: var(--panel);
+    border-right: 1px solid var(--border); overflow-y: auto; padding: 10px 0 24px;
+  }
+  .side-head {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--muted); padding: 6px 16px 10px;
+  }
+  .node { user-select: none; }
+  .node-label {
+    display: flex; align-items: center; gap: 6px; padding: 5px 12px;
+    font-size: 13px; cursor: pointer; color: #c3cbd6; white-space: nowrap;
+    border-left: 2px solid transparent;
+  }
+  .node-label:hover { background: var(--panel2); color: var(--text); }
+  .node-label.selected { background: #1d2430; color: var(--accent); border-left-color: var(--accent); }
+  .node-label .ico { width: 16px; text-align: center; flex-shrink: 0; font-size: 12px; }
+  .node-label .chev { font-size: 9px; color: var(--muted); width: 10px; transition: transform .15s; }
+  .node-label .chev.open { transform: rotate(90deg); }
+  .node-children { display: none; }
+  .node-children.open { display: block; }
+  .node-label .size { margin-left: auto; font-size: 10px; color: var(--muted); padding-left: 8px; }
+
+  #viewer { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+  .viewer-bar {
+    display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .viewer-bar .path { font-family: var(--mono); font-size: 13px; color: var(--blue); }
+  .viewer-bar .meta { margin-left: auto; font-size: 12px; color: var(--muted); }
+  pre.code {
+    flex: 1; overflow: auto; padding: 18px 22px; font-family: var(--mono);
+    font-size: 13px; line-height: 1.6; tab-size: 4; color: #d6dde8;
+    white-space: pre;
+  }
+  .placeholder {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--muted); gap: 10px; text-align: center; padding: 40px;
+  }
+  .placeholder .big { font-size: 40px; }
+  .placeholder p { max-width: 420px; font-size: 14px; line-height: 1.6; }
+
+  /* syntax colors */
+  .k { color: #ff7b72; }        /* keyword */
+  .t { color: #79c0ff; }        /* type */
+  .s { color: #a5d6ff; }        /* string */
+  .c { color: #6e7781; font-style: italic; } /* comment */
+  .n { color: #d2a8ff; }        /* number */
+  .p { color: #c9d1d9; }        /* punctuation/plain */
+  .pp { color: #f0883e; }       /* preprocessor */
+  .f { color: #d2a8ff; }        /* function */
+
+  /* --- Overview tab --- */
+  #overview { overflow-y: auto; padding: 28px 32px 60px; display: none; flex-direction: column; }
+  #overview.active { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .card h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); margin-bottom: 12px; }
+  .card ul { list-style: none; }
+  .card li { font-size: 14px; color: #c9d1dd; padding: 6px 0; display: flex; gap: 10px; align-items: baseline; }
+  .card li::before { content: '▸'; color: var(--accent2); flex-shrink: 0; }
+  .card li.no::before { content: '✕'; color: #e35d6a; }
+  .card li.yes::before { content: '✓'; color: var(--green); }
+  h2.sec { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  h2.sec span { color: var(--accent); }
+  .lede { color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 760px; margin-top: 10px; }
+  .milestones { counter-reset: m; margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .ms {
+    background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    border-radius: 8px; padding: 14px 16px; font-size: 13.5px; color: #c9d1dd;
+  }
+  .ms::before {
+    counter-increment: m; content: counter(m);
+    display: inline-block; background: var(--accent); color: #111; font-weight: 800;
+    width: 22px; height: 22px; border-radius: 50%; text-align: center; line-height: 22px;
+    font-size: 12px; margin-right: 8px;
+  }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
+  .stat {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 22px; text-align: center; min-width: 130px;
+  }
+  .stat .num { font-size: 26px; font-weight: 800; color: var(--accent); }
+  .stat .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-top: 4px; }
+
+  /* --- Readme tab --- */
+  #readme { overflow-y: auto; padding: 28px 32px 60px; display: none; }
+  #readme.active { display: block; }
+  .md { max-width: 860px; font-size: 15px; line-height: 1.7; color: #d3dae4; }
+  .md h1 { font-size: 28px; color: var(--text); margin: 8px 0 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .md h2 { font-size: 20px; color: var(--accent); margin: 26px 0 10px; }
+  .md h3 { font-size: 16px; color: var(--blue); margin: 20px 0 8px; }
+  .md p { margin: 10px 0; }
+  .md ul, .md ol { margin: 8px 0 8px 24px; }
+  .md li { margin: 4px 0; }
+  .md code { font-family: var(--mono); font-size: 13px; background: var(--panel2); padding: 2px 6px; border-radius: 4px; color: #ffd166; }
+  .md pre { background: var(--panel2); border: 1px solid var(--border); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 12px 0; }
+  .md pre code { background: none; color: #d6dde8; padding: 0; }
+  .md strong { color: var(--text); }
+  .md hr { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+  .md blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--muted); margin: 12px 0; }
+
+  footer {
+    flex-shrink: 0; padding: 8px 16px; font-size: 11.5px; color: var(--muted);
+    background: var(--panel); border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; gap: 10px;
+  }
+
+  @media (max-width: 720px) {
+    #sidebar { width: 200px; min-width: 160px; }
+    header .title { padding: 18px 18px 14px; }
+    #overview, #readme { padding: 20px 16px 50px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bg"></div>
+  <div class="shade"></div>
+  <div class="title">
+    <div>
+      <h1>Lifestyle African</h1>
+      <div class="tagline"><b>UE5 C++ Starter</b> · Third-person open-world prototype · Created in Botswana by Aldrige &amp; Mbiganyi</div>
+    </div>
+    <div class="badges">
+      <span class="badge live"><b>Preview live</b></span>
+      <span class="badge">Unreal Engine <b>5.5</b></span>
+      <span class="badge">Language <b>C++</b></span>
+      <span class="badge">Status <b>Starter scaffold</b></span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button class="tab active" data-tab="explorer">📁 File Explorer</button>
+  <button class="tab" data-tab="overview">🎮 Overview</button>
+  <button class="tab" data-tab="readme">📖 README_START_HERE</button>
+  <a class="tab" href="/game/" style="text-decoration:none;display:inline-block">▶ PLAY THE GAME</a>
+</nav>
+
+<main id="explorer" class="active">
+  <aside id="sidebar">
+    <div class="side-head">LifestyleAfrican_Starter</div>
+    <div id="tree"><div style="padding:12px 16px;color:var(--muted);font-size:13px">Loading…</div></div>
+  </aside>
+  <section id="viewer">
+    <div class="viewer-bar">
+      <span class="path" id="curPath">No file selected</span>
+      <span class="meta" id="curMeta"></span>
+    </div>
+    <div class="placeholder" id="placeholder">
+      <div class="big">🎮</div>
+      <p><strong>LIFESTYLE AFRICAN</strong> — a UE5 C++ starter for a third-person open-world game set in Botswana.</p>
+      <p>Pick a file on the left to inspect the source code, config, and project files.</p>
+    </div>
+    <pre class="code" id="code" style="display:none"></pre>
+  </section>
+</main>
+
+<main id="overview">
+  <h2 class="sec">Project <span>Overview</span></h2>
+  <p class="lede">
+    A C++ starter scaffold for a third-person open-world prototype. It includes a player character with
+    camera boom and follow camera, keyboard movement, camera look and jump, and a GameMode that spawns
+    the player. There is no finished map, art, vehicles, missions or multiplayer yet — those are
+    separate milestones.
+  </p>
+  <div class="stats">
+    <div class="stat"><div class="num" id="stFiles">13</div><div class="lbl">Files</div></div>
+    <div class="stat"><div class="num">2</div><div class="lbl">C++ Classes</div></div>
+    <div class="stat"><div class="num">5.5</div><div class="lbl">Target UE5</div></div>
+    <div class="stat"><div class="num">6</div><div class="lbl">Milestones</div></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h3>✅ What's included</h3>
+      <ul>
+        <li class="yes">Third-person player character</li>
+        <li class="yes">Camera boom + follow camera</li>
+        <li class="yes">WASD movement, mouse look, jump</li>
+        <li class="yes">GameMode that spawns the player</li>
+        <li class="yes">UE 5.5 target/build files</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>❌ Not yet included</h3>
+      <ul>
+        <li class="no">Finished map / level</li>
+        <li class="no">3D character art &amp; animations</li>
+        <li class="no">Vehicles</li>
+        <li class="no">Missions, police AI</li>
+        <li class="no">Multiplayer</li>
+        <li class="no">The 54-country world</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>🛠 Requirements</h3>
+      <ul>
+        <li>Unreal Engine 5 (Epic Games Launcher)</li>
+        <li>Visual Studio 2022 — "Game dev with C++"</li>
+        <li>Android Studio + SDK/NDK for Android builds</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>📂 Source layout</h3>
+      <ul>
+        <li><code>ALAPlayerCharacter</code> — character + camera + input</li>
+        <li><code>LAGameMode</code> — spawns the default pawn</li>
+        <li><code>Config/</code> — engine &amp; input settings</li>
+        <li><code>.uproject</code> — single runtime module</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="sec" style="margin-top:34px">Next <span>Milestones</span></h2>
+  <div class="milestones">
+    <div class="ms">Botswana greybox map — a small playable district, not the whole country</div>
+    <div class="ms">Interact button and mission trigger system</div>
+    <div class="ms">Vehicle enter/exit and Chaos Vehicles driving</div>
+    <div class="ms">Traffic and pedestrian AI</div>
+    <div class="ms">Police wanted-level and mission systems</div>
+    <div class="ms">Save/load, UI, audio/radio — then expand map &amp; regions</div>
+  </div>
+
+  <blockquote style="border-left:3px solid var(--accent);padding-left:16px;margin-top:28px;color:var(--muted);font-size:13.5px;max-width:760px">
+    Use original characters, names, storylines, maps, logos, music and assets.
+    Do not copy GTA San Andreas source code, map, characters, dialogue, logos or proprietary assets.
+  </blockquote>
+</main>
+
+<main id="readme">
+  <div class="md" id="md">Loading README…</div>
+</main>
+
+<footer>
+  <span>LIFESTYLE AFRICAN · project preview</span>
+  <span id="footStatus">connecting…</span>
+</footer>
+
+<script>
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('main').forEach(m => m.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------- tiny syntax highlighters ----------
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function highlightCpp(src) {
+  // order: comments/strings first via tokens
+  const kw = /\b(void|int|float|bool|char|double|class|struct|enum|namespace|public|private|protected|virtual|override|const|static|inline|return|if|else|for|while|switch|case|break|continue|new|delete|this|nullptr|true|false|using|template|typename|auto|operator|friend|explicit|mutable|constexpr|decltype|unsigned|signed|long|short)\b/;
+  let out = '';
+  const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(^\s*#[a-z_]+)|\b(\d+\.?\d*f?)\b|([A-Za-z_][A-Za-z0-9_]*)/gm;
+  let m, last = 0;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    if (m[1]) out += `<span class="c">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="s">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="pp">${esc(m[3])}</span>`;
+    else if (m[4]) out += `<span class="n">${esc(m[4])}</span>`;
+    else {
+      const w = m[5];
+      const after = src[re.lastIndex];
+      if (kw.test(w) && kw.source.includes(w)) out += `<span class="k">${esc(w)}</span>`;
+      else if (after === '(') out += `<span class="f">${esc(w)}</span>`;
+      else if (/^[A-Z]/.test(w)) out += `<span class="t">${esc(w)}</span>`;
+      else out += esc(w);
+    }
+    last = re.lastIndex;
+  }
+  out += esc(src.slice(last));
+  return out;
+}
+
+function highlightIni(src) {
+  return esc(src).split('\n').map(line => {
+    if (/^\s*[#;]/.test(line)) return `<span class="c">${line}</span>`;
+    const m = line.match(/^(\[[^\]]+\])(.*)$/);
+    if (m) return `<span class="pp">${m[1]}</span><span class="p">${m[2]}</span>`;
+    const kv = line.match(/^([^=]+)(=)(.*)$/);
+    if (kv) return `<span class="t">${kv[1]}</span><span class="p">=</span><span class="s">${kv[3]}</span>`;
+    return line;
+  }).join('\n');
+}
+
+function highlightCs(src) {
+  let out = esc(src);
+  out = out.replace(/(\/\/[^\n]*)/g, '<span class="c">$1</span>');
+  out = out.replace(/(&quot;.*?&quot;|"[^"\n]*")/g, '<span class="s">$1</span>');
+  out = out.replace(/\b(using|public|private|protected|class|namespace|static|readonly|void|var|new|return|if|else|for|foreach|in|true|false|null|override|virtual|const|partial|this|base|string|int|bool|float|double|object|get|set)\b/g, '<span class="k">$1</span>');
+  out = out.replace(/\b(\d+\.?\d*f?)\b/g, '<span class="n">$1</span>');
+  return out;
+}
+
+function highlightJson(src) {
+  let out = esc(src);
+  out = out.replace(/("(?:\\.|[^"\\])*")(\s*:)/g, '<span class="t">$1</span>$2');
+  out = out.replace(/:(\s*)("(?:\\.|[^"\\])*")/g, ':$1<span class="s">$2</span>');
+  out = out.replace(/\b(true|false|null)\b/g, '<span class="k">$1</span>');
+  out = out.replace(/\b(\d+\.?\d*)\b/g, '<span class="n">$1</span>');
+  return out;
+}
+
+function highlightFor(path, content) {
+  const ext = (path.split('.').pop() || '').toLowerCase();
+  if (['cpp','h','cs','c'].includes(ext)) return highlightCpp(content);
+  if (ext === 'ini') return highlightIni(content);
+  if (ext === 'json' || ext === 'uproject') return highlightJson(content);
+  if (ext === 'md') return esc(content);
+  return esc(content);
+}
+
+function iconFor(node) {
+  if (node.type === 'dir') return '📁';
+  const ext = (node.name.split('.').pop() || '').toLowerCase();
+  return ({ cpp:'⚙️', h:'⚙️', cs:'⚙️', ini:'🔧', md:'📝', uproject:'🎮' })[ext] || '📄';
+}
+
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  return (n / 1024).toFixed(1) + ' KB';
+}
+
+// ---------- tree ----------
+let selectedPath = null;
+
+function renderTree(nodes, container) {
+  for (const node of nodes) {
+    const wrap = document.createElement('div');
+    wrap.className = 'node';
+    const label = document.createElement('div');
+    label.className = 'node-label';
+    label.style.paddingLeft = (12 + depth(node, arguments[2] || 0)) + 'px';
+
+    if (node.type === 'dir') {
+      label.innerHTML = `<span class="chev">▶</span><span class="ico">${iconFor(node)}</span><span>${node.name}</span>`;
+      const kids = document.createElement('div');
+      kids.className = 'node-children';
+      label.addEventListener('click', () => {
+        const open = kids.classList.toggle('open');
+        label.querySelector('.chev').classList.toggle('open', open);
+      });
+      wrap.appendChild(label);
+      renderTree(node.children || [], kids, (arguments[2] || 0) + 1);
+      wrap.appendChild(kids);
+      // auto-open root
+      if ((arguments[2] || 0) === 0) {
+        kids.classList.add('open');
+        label.querySelector('.chev').classList.add('open');
+      }
+    } else {
+      label.innerHTML = `<span class="chev"></span><span class="ico">${iconFor(node)}</span><span>${node.name}</span><span class="size">${fmtSize(node.size)}</span>`;
+      label.addEventListener('click', () => openFile(node.path, label));
+      wrap.appendChild(label);
+    }
+    container.appendChild(wrap);
+  }
+}
+function depth() { return 0; } // padding handled below via indent
+
+// simpler: rebuild with explicit indent
+function renderTree2(nodes, container, indent) {
+  for (const node of nodes) {
+    const wrap = document.createElement('div');
+    wrap.className = 'node';
+    const label = document.createElement('div');
+    label.className = 'node-label';
+    label.style.paddingLeft = (10 + indent * 14) + 'px';
+
+    if (node.type === 'dir') {
+      label.innerHTML = `<span class="chev">▶</span><span class="ico">${iconFor(node)}</span><span>${node.name}</span>`;
+      const kids = document.createElement('div');
+      kids.className = 'node-children';
+      label.addEventListener('click', () => {
+        const open = kids.classList.toggle('open');
+        label.querySelector('.chev').classList.toggle('open', open);
+      });
+      wrap.appendChild(label);
+      renderTree2(node.children || [], kids, indent + 1);
+      wrap.appendChild(kids);
+      if (indent === 0) {
+        kids.classList.add('open');
+        label.querySelector('.chev').classList.add('open');
+      }
+    } else {
+      label.innerHTML = `<span class="chev"></span><span class="ico">${iconFor(node)}</span><span>${node.name}</span><span class="size">${fmtSize(node.size)}</span>`;
+      label.addEventListener('click', () => openFile(node.path, label));
+      wrap.appendChild(label);
+    }
+    container.appendChild(wrap);
+  }
+}
+
+async function openFile(path, labelEl) {
+  document.querySelectorAll('.node-label.selected').forEach(el => el.classList.remove('selected'));
+  if (labelEl) labelEl.classList.add('selected');
+  document.getElementById('placeholder').style.display = 'none';
+  const codeEl = document.getElementById('code');
+  codeEl.style.display = 'block';
+  codeEl.textContent = 'Loading…';
+  document.getElementById('curPath').textContent = 'LifestyleAfrican_Starter/' + path;
+  document.getElementById('curMeta').textContent = '';
+  try {
+    const r = await fetch('/api/file?path=' + encodeURIComponent(path));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    codeEl.innerHTML = highlightFor(path, data.content);
+    document.getElementById('curMeta').textContent = fmtSize(data.size) + ' · ' + (data.content.split('\n').length) + ' lines';
+    selectedPath = path;
+  } catch (e) {
+    codeEl.textContent = 'Failed to load file: ' + e.message;
+  }
+}
+
+// ---------- minimal markdown ----------
+function renderMarkdown(src) {
+  const lines = src.split('\n');
+  let html = '', inCode = false, listType = null, para = [];
+
+  const flushPara = () => {
+    if (para.length) { html += `<p>${inline(para.join(' '))}</p>`; para = []; }
+  };
+  const closeList = () => { if (listType) { html += `</${listType}>`; listType = null; } };
+  const inline = t => esc(t)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+  for (const raw of lines) {
+    if (raw.startsWith('```')) {
+      flushPara(); closeList();
+      if (inCode) { html += '</code></pre>'; inCode = false; }
+      else { html += '<pre><code>'; inCode = true; }
+      continue;
+    }
+    if (inCode) { html += esc(raw) + '\n'; continue; }
+
+    const h = raw.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { flushPara(); closeList(); html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; continue; }
+
+    if (/^\s*[-*]\s+/.test(raw)) {
+      flushPara();
+      if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+      html += `<li>${inline(raw.replace(/^\s*[-*]\s+/, ''))}</li>`;
+      continue;
+    }
+    if (/^\s*\d+\.\s+/.test(raw)) {
+      flushPara();
+      if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+      html += `<li>${inline(raw.replace(/^\s*\d+\.\s+/, ''))}</li>`;
+      continue;
+    }
+    if (/^\s*---+\s*$/.test(raw)) { flushPara(); closeList(); html += '<hr>'; continue; }
+    if (/^>\s?/.test(raw)) { flushPara(); closeList(); html += `<blockquote>${inline(raw.replace(/^>\s?/, ''))}</blockquote>`; continue; }
+    if (raw.trim() === '') { flushPara(); closeList(); continue; }
+    para.push(raw.trim());
+  }
+  flushPara(); closeList();
+  if (inCode) html += '</code></pre>';
+  return html;
+}
+
+// ---------- boot ----------
+(async function init() {
+  const status = document.getElementById('footStatus');
+  try {
+    const r = await fetch('/api/tree');
+    const data = await r.json();
+    const treeEl = document.getElementById('tree');
+    treeEl.innerHTML = '';
+    renderTree2(data.tree, treeEl, 0);
+
+    let count = 0;
+    (function cnt(nodes) { nodes.forEach(n => { if (n.type==='file') count++; else cnt(n.children||[]); }); })(data.tree);
+    document.getElementById('stFiles').textContent = count;
+    status.textContent = 'loaded ' + count + ' files';
+  } catch (e) {
+    document.getElementById('tree').innerHTML = '<div style="padding:12px 16px;color:#e35d6a;font-size:13px">Failed to load tree: ' + e.message + '</div>';
+    status.textContent = 'error';
+  }
+
+  try {
+    const r = await fetch('/api/file?path=README_START_HERE.md');
+    const data = await r.json();
+    document.getElementById('md').innerHTML = renderMarkdown(data.content);
+  } catch (e) {
+    document.getElementById('md').textContent = 'Failed to load README: ' + e.message;
+  }
+})();
+</script>
+</body>
+</html>
