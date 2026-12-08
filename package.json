@@ -1,0 +1,17 @@
+{
+  "name": "lifestyle-african",
+  "version": "0.1.0",
+  "private": true,
+  "description": "LIFESTYLE AFRICAN — Gaborone open-world driving & action prototype",
+  "scripts": {
+    "test": "node game/smoke.test.js",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

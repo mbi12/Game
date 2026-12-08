@@ -1,0 +1,8 @@
+{
+  "appId": "com.lifestyleafrican.gaborone",
+  "appName": "Lifestyle African",
+  "webDir": "game",
+  "server": {
+    "androidScheme": "https"
+  }
+}
