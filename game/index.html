@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#0b0e13" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon-192.png" />
 <title>LIFESTYLE AFRICAN — Playable Prototype</title>
 <style>
   :root {
@@ -349,6 +352,7 @@
   </div>
   <button class="btn" id="btnPlay">Play</button>
   <button class="btn secondary" id="btnContinue" style="display:none">Continue saved game</button>
+  <button class="btn secondary" id="btnInstall" style="display:none">📲 Install App (Offline)</button>
   <div class="hint">Steal a ride · run jobs · don't get busted by the SAPS.</div>
   <div class="hint" id="touchHint">Touch controls: <b>left side</b> = joystick · <b>right side</b> = drive &amp; action buttons</div>
   <div class="hint" id="rotateHint">📱 Rotate your phone to landscape for the best view</div>
@@ -375,5 +379,28 @@
 <div id="footerlink"><a href="/">← back to project preview</a> · prototype build 0.1</div>
 
 <script src="game.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+  let _installPrompt = null;
+  const _btnInstall = document.getElementById('btnInstall');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    _installPrompt = e;
+    if (_btnInstall) _btnInstall.style.display = 'inline-block';
+  });
+  if (_btnInstall) {
+    _btnInstall.addEventListener('click', async () => {
+      if (!_installPrompt) return;
+      _installPrompt.prompt();
+      await _installPrompt.userChoice;
+      _installPrompt = null;
+      _btnInstall.style.display = 'none';
+    });
+  }
+</script>
 </body>
 </html>
