@@ -303,6 +303,39 @@
     playerParts = { legL, legR, armL, armR };
     scene.add(playerMesh);
 
+    // Load uploaded realistic 3D character model (091_W_Aya_30K.obj) if available
+    if (typeof THREE.OBJLoader === 'function') {
+      const loader = new THREE.OBJLoader();
+      loader.load(
+        'models/091_W_Aya_30K.obj',
+        (obj) => {
+          const box = new THREE.Box3().setFromObject(obj);
+          const size = new THREE.Vector3();
+          box.getSize(size);
+          const scale = 10.5 / Math.max(size.y, 0.001);
+          obj.scale.setScalar(scale);
+          const center = new THREE.Vector3();
+          box.getCenter(center);
+          obj.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+          obj.traverse((child) => {
+            if (child.isMesh) {
+              child.castShadow = true;
+              child.receiveShadow = true;
+              if (!child.material) {
+                child.material = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
+              }
+            }
+          });
+          // Replace procedural box character with the realistic OBJ model
+          while (playerMesh.children.length > 0) playerMesh.remove(playerMesh.children[0]);
+          playerParts = null;
+          playerMesh.add(obj);
+        },
+        undefined,
+        () => {}
+      );
+    }
+
     // Glowing Mission Beacon
     missionBeacon = new THREE.Mesh(
       new THREE.CylinderGeometry(3.5, 3.5, 40, 16, 1, true),
@@ -970,8 +1003,8 @@
   if (ui.btnPlay) {
     ui.btnPlay.addEventListener('click', () => {
       ensureAudio();
-      init3D();
       setState('playing');
+      try { init3D(); } catch (e) { console.error(e); }
       showToast('Gaborone — 3D', 'Steal a ride or head to the gold beacon');
     });
   }
@@ -981,9 +1014,9 @@
     } catch (_) {}
     ui.btnContinue.addEventListener('click', () => {
       ensureAudio();
-      init3D();
       loadGame();
       setState('playing');
+      try { init3D(); } catch (e) { console.error(e); }
     });
   }
   if (ui.btnResume) ui.btnResume.addEventListener('click', () => setState('playing'));
