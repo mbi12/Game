@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#071820">
+  <meta name="description" content="Harbor Dash — an instant-play, touch-ready city circuit time trial.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Harbor Dash — Open Liberty</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Open Liberty Harbor Dash home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" fill="none">
+            <path d="M7 23.5 10.2 15c.8-2.1 2.2-3.1 4.6-3.1h10.6c2.3 0 3.8 1 4.6 3.1l3.2 8.5v7.1H7v-7.1Z" fill="currentColor"/>
+            <path d="m12 15.5-2 6.2h20l-2.1-6.2c-.3-.9-1.1-1.4-2.1-1.4H14.2c-1 0-1.8.5-2.2 1.4Z" fill="#0c2630"/>
+            <circle cx="12.5" cy="29.5" r="2.8" fill="#071820" stroke="#f8bd63" stroke-width="1.7"/>
+            <circle cx="27.5" cy="29.5" r="2.8" fill="#071820" stroke="#f8bd63" stroke-width="1.7"/>
+            <path d="M4 35h32" stroke="#31d4bd" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <strong>OPEN LIBERTY</strong>
+          <small>HARBOR DISTRICT</small>
+        </span>
+      </a>
+      <div class="topbar-actions">
+        <span class="live-pill"><i></i> FREE-RUN ARCADE</span>
+        <button id="installButton" class="install-button" type="button" hidden>Install app</button>
+      </div>
+    </header>
+
+    <main class="main-layout">
+      <section class="game-column" aria-label="Harbor Dash game">
+        <div class="game-heading">
+          <div>
+            <span class="eyebrow">CITY CIRCUIT  /  TIME TRIAL</span>
+            <h1>Harbor <span>Dash</span></h1>
+          </div>
+          <div class="heading-tag"><span class="sparkle">✦</span> 8 GATES <b>·</b> 105 SEC</div>
+        </div>
+
+        <div id="stage" class="stage">
+          <canvas id="gameCanvas" aria-label="Top-down view of the Harbor Dash circuit"></canvas>
+
+          <div class="stage-hud">
+            <div class="hud-card mission-hud">
+              <span class="hud-overline">CIRCUIT PROGRESS</span>
+              <strong id="checkpointCount">00 <small>/ 08</small></strong>
+              <span id="objectiveText" class="hud-objective">NEXT GATE 01</span>
+            </div>
+            <div class="hud-card stats-hud">
+              <div class="stat-block">
+                <span class="hud-overline">TIME LEFT</span>
+                <strong id="timerText" class="timer-text">01:45</strong>
+              </div>
+              <span class="stat-divider"></span>
+              <div class="stat-block speed-block">
+                <span class="hud-overline">SPEED</span>
+                <strong id="speedText">ON FOOT</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <div id="drivePrompt" class="drive-prompt">Walk to the car and tap USE</div>
+
+          <div class="touch-controls" aria-label="Touch controls">
+            <div id="joystick" class="joystick" role="application" aria-label="Move and steer">
+              <div class="stick-ring"><div id="stickKnob" class="stick-knob"></div></div>
+              <span>MOVE / STEER</span>
+            </div>
+            <div class="right-controls">
+              <button id="useButton" class="touch-button use-button" type="button" aria-label="Enter or exit the car">USE</button>
+              <div class="pedal-row">
+                <button id="brakeButton" class="touch-button brake-button" type="button" aria-label="Brake or reverse">BRAKE</button>
+                <button id="goButton" class="touch-button go-button" type="button" aria-label="Accelerate">GO</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="overlay" class="overlay is-visible">
+            <div class="overlay-card">
+              <div class="overlay-emblem" aria-hidden="true">✦</div>
+              <span id="overlayKicker" class="eyebrow">OPEN LIBERTY  /  ARCADE SERIES</span>
+              <h2 id="overlayTitle">Harbor <span>Dash</span></h2>
+              <p id="overlayBody">Eight glowing gates. One lap back to the gold start. Beat the 105-second clock.</p>
+              <div id="overlayControls" class="overlay-controls">
+                <span><b>WASD</b> MOVE / STEER</span>
+                <span><b>W / S</b> GO / BRAKE</span>
+                <span><b>E</b> ENTER / EXIT</span>
+              </div>
+              <button id="startButton" class="primary-button" type="button">START RUN <span>↗</span></button>
+              <small id="overlayFootnote" class="overlay-footnote">No downloads. No game data. Just drive.</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-footnote">
+          <span><i class="keycap">WASD</i> MOVE / STEER <i class="keycap">E</i> USE</span>
+          <span class="footnote-right">A quick run around the harbor.</span>
+        </div>
+      </section>
+
+      <aside class="side-panel">
+        <section class="side-card objective-card">
+          <div class="card-heading">
+            <span class="card-icon mint-icon">◎</span>
+            <div><span class="eyebrow">YOUR OBJECTIVE</span><h2>Make the loop.</h2></div>
+          </div>
+          <p>Collect each beacon in order, then return through the gold start gate before time runs out.</p>
+          <div class="progress-track"><span id="progressFill"></span></div>
+          <div class="progress-caption"><span id="sideProgress">0 of 8 gates</span><span>01:45</span></div>
+        </section>
+
+        <section class="side-card route-card">
+          <div class="card-heading compact-heading">
+            <span class="card-icon amber-icon">⌁</span>
+            <div><span class="eyebrow">THE ROUTE</span><h2>Harbor circuit</h2></div>
+          </div>
+          <ol id="routeList" class="route-list" aria-label="Checkpoint order"></ol>
+        </section>
+
+        <section class="side-card controls-card">
+          <span class="eyebrow">CONTROLS</span>
+          <div class="control-row"><span class="control-icon">↕</span><span>Move / steer</span><kbd>W A S D</kbd></div>
+          <div class="control-row"><span class="control-icon amber-text">➜</span><span>Accelerate / reverse</span><kbd>W / S</kbd></div>
+          <div class="control-row"><span class="control-icon">◉</span><span>Enter / exit car</span><kbd>E</kbd></div>
+          <div class="control-row mobile-only-row"><span class="control-icon">✦</span><span>Touch controls</span><kbd>ON</kbd></div>
+        </section>
+
+        <div class="side-status"><span class="status-dot"></span> READY WHEN YOU ARE <span class="status-version">v1.0</span></div>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>OPEN LIBERTY <b>·</b> HARBOR DASH</span>
+      <span>BUILT FOR THE OPEN ROAD</span>
+    </footer>
+  </div>
+  <script src="./app.js" defer></script>
+</body>
+</html>

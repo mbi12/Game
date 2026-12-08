@@ -1,0 +1,24 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/harbor_run.gd" id="1_game"]
+[ext_resource type="PackedScene" path="res://prefabs/actors/player/actor_player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://prefabs/vehicles/VehicleTemplate.tscn" id="3_vehicle"]
+[ext_resource type="Environment" path="res://assets/world_environment/day.tres" id="4_environment"]
+
+[node name="HarborRun" type="Node3D"]
+script = ExtResource("1_game")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("4_environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.8, -0.6, 0.0)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(0.0, 0.0, -42.4)
+
+[node name="Vehicle" parent="." instance=ExtResource("3_vehicle")]
+position = Vector3(0.0, 0.0, -45.0)
+rotation = Vector3(0.0, -1.570796, 0.0)
