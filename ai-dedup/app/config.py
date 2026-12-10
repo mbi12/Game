@@ -36,3 +36,63 @@ TEXT_EXTS = {
     ".yml", ".yaml", ".toml", ".ini", ".cfg", ".conf", ".sql", ".r", ".swift",
     ".kt", ".scala", ".lua", ".pl", ".vue", ".svelte",
 }
+
+
+# ---------------------------------------------------------------------------
+# Protected paths: Doppel NEVER deletes (or even scans) these. Touching them
+# can damage apps, app data, chat backups, or the operating system.
+# ---------------------------------------------------------------------------
+
+# Folder pairs anywhere in a path (e.g. ".../Android/data/...", ".../WhatsApp/Databases")
+PROTECTED_PAIRS = {
+    ("Android", "data"),       # app-private storage (app data, downloads, drafts)
+    ("Android", "obb"),        # app expansion files (games break without these)
+    ("WhatsApp", "Databases"), # chat backup databases
+}
+
+# Top-level system folders (only when they really are top-level: /data, /system, ...)
+PROTECTED_TOP = {
+    "system", "vendor", "product", "odm", "apex", "proc", "sys", "dev",
+    "data", "acct", "config", "sbin", "efs", "preload", "carrier", "dsp",
+    "firmware", "persist", "cache", "metadata", "asec", "obb",
+    "etc", "bin", "usr", "lib", "lib64", "boot", "root", "var", "opt",
+    "run", "snap", "srv",
+}
+
+# Folder names that are never touched wherever they appear
+PROTECTED_ANY = {".ai-dedup-trash"}  # Doppel's own trash
+
+
+def is_protected(path) -> str | None:
+    """Return a human-readable reason if this path must never be deleted,
+    or None if it is a normal user file."""
+    p = str(path).replace("\\", "/")
+    while "//" in p:
+        p = p.replace("//", "/")
+    absolute = p.startswith("/")
+    if p.endswith("/"):
+        p = p[:-1]
+    parts: list[str] = []
+    for x in p.split("/"):
+        if x in ("", "."):
+            continue
+        if x == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(x)
+    if not parts:
+        return None
+
+    for i in range(len(parts) - 1):
+        if (parts[i], parts[i + 1]) in PROTECTED_PAIRS:
+            return f"protected folder ({parts[i]}/{parts[i + 1]}) — could damage an app"
+
+    for x in parts:
+        if x in PROTECTED_ANY:
+            return f"protected folder ({x})"
+
+    if absolute and parts[0].lower() in PROTECTED_TOP:
+        return f"protected system folder (/{parts[0]}) — could damage the phone"
+
+    return None

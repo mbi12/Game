@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import detect
-from .config import IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS
+from .config import IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS, is_protected
 
 
 class ScanJob:
@@ -96,12 +96,19 @@ def _run_scan_inner(job: ScanJob) -> None:
     files: list[tuple[str, int, float]] = []      # (path, size, mtime)
     for dirpath, dirnames, filenames in os.walk(job.root, followlinks=False):
         dirnames[:] = sorted(
-            d for d in dirnames if not _should_skip_dir(d, opts["include_hidden"])
+            d for d in dirnames
+            if not _should_skip_dir(d, opts["include_hidden"])
+            and not is_protected(os.path.join(dirpath, d))
         )
         for name in filenames:
             if not opts["include_hidden"] and name.startswith("."):
                 continue
             full = os.path.join(dirpath, name)
+            reason = is_protected(full)
+            if reason:
+                with job._lock:
+                    job.counts["protected"] = job.counts.get("protected", 0) + 1
+                continue
             try:
                 st = os.lstat(full)
             except OSError as exc:

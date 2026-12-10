@@ -12,6 +12,8 @@ import shutil
 import time
 from pathlib import Path
 
+from .config import is_protected
+
 TRASH_DIR_NAME = ".ai-dedup-trash"
 
 
@@ -64,6 +66,9 @@ class Trash:
             rel = src.relative_to(self.root)
         except ValueError:
             raise TrashError(f"{src} is outside the scan root")
+        reason = is_protected(src)
+        if reason:
+            raise TrashError(f"Refused to delete {src}: {reason}")
         dest = _unique_dest(self._session(scan_id) / rel)
         dest.parent.mkdir(parents=True, exist_ok=True)
         size = src.stat().st_size

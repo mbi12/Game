@@ -31,6 +31,15 @@ html, body {
 .spacer { flex: 1; }
 .hint { color: var(--muted); margin: .35rem 0 .8rem; line-height: 1.5; }
 .hint.warn { color: var(--warn); }
+
+/* keep long file names inside their cards on small screens */
+html, body { overflow-x: hidden; }
+.safety {
+  color: var(--muted); font-size: .82rem; line-height: 1.55;
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 12px; padding: .75rem .95rem; margin: .85rem 0;
+}
+.safety code { font-size: .78rem; color: var(--text); }
 .row { display: flex; gap: .8rem; align-items: flex-end; }
 .row.end { justify-content: flex-end; margin-top: 1rem; }
 .grow { flex: 1; }
@@ -147,9 +156,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .g-meta { color: var(--muted); font-size: .84rem; }
 .g-save { margin-left: auto; font-weight: 700; color: var(--accent-2); font-size: .95rem; }
 
-.g-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .75rem; }
+.g-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: .75rem; }
 .file {
-  display: flex; gap: .8rem; align-items: center;
+  display: flex; gap: .8rem; align-items: center; min-width: 0;
   background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
   padding: .65rem .8rem; transition: opacity .15s, border-color .15s;
 }

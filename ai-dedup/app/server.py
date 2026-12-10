@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 from PIL import Image
 
-from .config import APP_NAME, APP_VERSION
+from .config import APP_NAME, APP_VERSION, is_protected
 from .scanner import ScanJob, run_scan
 from .trash import Trash, TrashError
 
@@ -339,7 +339,10 @@ class Handler(BaseHTTPRequestHandler):
         rejected: list[dict] = []
         for p in paths:
             ap = _abs(p)
-            if ap not in allowed:
+            reason = is_protected(ap)
+            if reason:
+                rejected.append({"path": p, "reason": reason})
+            elif ap not in allowed:
                 rejected.append({"path": p, "reason": "not part of this scan's duplicates"})
             elif not _under_root(ap, root):
                 rejected.append({"path": p, "reason": "outside scan root"})
