@@ -513,6 +513,10 @@ function renderCrumbs(path) {
 
 /* ---------------- wiring ---------------- */
 
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/static/sw.js").catch(() => {});
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   loadConfig();
 

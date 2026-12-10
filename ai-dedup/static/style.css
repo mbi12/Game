@@ -230,3 +230,46 @@ dialog::backdrop { background: rgba(5, 8, 12, .65); backdrop-filter: blur(3px); 
   .toolbar { flex-direction: column; align-items: stretch; }
   .g-files { grid-template-columns: 1fr; }
 }
+
+/* ---------- phone / PWA layout ---------- */
+@media (max-width: 720px) {
+  :root { font-size: 15px; }
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .topbar { padding: .75rem 1rem; }
+  .brand h1 { font-size: 1.12rem; }
+  .tagline { display: none; }
+  .logo { width: 34px; height: 34px; }
+  main { padding: .8rem .8rem 6rem; margin: 0 auto; }
+  .card { padding: 1.05rem 1.05rem; border-radius: 12px; }
+  .stats { gap: .55rem; }
+  .stat { min-width: calc(50% - .55rem); padding: .75rem .95rem; }
+  .stat .v { font-size: 1.22rem; }
+  input[type="text"], select { font-size: 1rem; padding: .78rem .85rem; }
+  .btn { padding: .75rem 1.15rem; font-size: .95rem; }
+  .btn.big { width: 100%; }
+  .row.end { margin-top: .8rem; }
+  .options { padding: .7rem .9rem; }
+  .toolbar {
+    position: sticky; bottom: .75rem; z-index: 15;
+    padding: .85rem .95rem; flex-direction: column; align-items: stretch;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, .55);
+  }
+  .toolbar .btn.danger { width: 100%; order: 3; margin-top: .55rem; }
+  .toolbar .small-select { order: 2; width: 100%; margin-top: .55rem; }
+  .filters { overflow-x: auto; padding-bottom: .15rem; }
+  .chip { padding: .5rem 1rem; }
+  .g-head { gap: .55rem; }
+  .g-save { margin-left: 0; }
+  .g-files { grid-template-columns: 1fr; }
+  .file { padding: .75rem .85rem; gap: .75rem; }
+  .file .thumb { width: 58px; height: 58px; }
+  .keep-toggle { padding: .6rem .95rem; font-size: .78rem; }
+  dialog { width: 96vw !important; max-height: 88vh; border-radius: 16px; }
+  .dlg-foot { flex-wrap: wrap; padding-bottom: calc(1.15rem + env(safe-area-inset-bottom)); }
+  .dlg-foot .btn { flex: 1; min-width: 40%; }
+  .browse-list, .trash-list { min-height: 42vh; }
+  .breadcrumb { padding: .55rem 1.05rem .65rem; }
+  #toasts { left: 1rem; right: 1rem; bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+  .toast { max-width: none; }
+  .empty { padding: 2.5rem 1rem; }
+}

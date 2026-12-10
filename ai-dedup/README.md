@@ -53,6 +53,14 @@ server.
 *Requires Python 3.10+ (the launcher will point you to the installer if it is
 missing).*
 
+### On Android (phone)
+
+See **[`ANDROID.md`](ANDROID.md)** — the recommended route runs the complete
+app on your phone via the free Termux app (scan and clean your phone's own
+storage), with a one-command installer (`termux-install.sh`). The web UI is a
+mobile-first PWA: use **Add to Home screen** in Chrome and Doppel gets its own
+full-screen app icon.
+
 ### Run from source
 
 ```bash
@@ -119,4 +127,5 @@ duplicate groups (exact / near-duplicate) do pre-select the redundant copies.
 ## Requirements
 
 Python 3.10+ · FastAPI · Uvicorn · Pillow · NumPy (see `requirements.txt`).
-Tested on Linux; works anywhere Python runs (macOS/Windows included).
+Tested on Linux; works anywhere Python runs — Windows, macOS and Android
+(via Termux, see `ANDROID.md`). The interface is a mobile-first PWA.

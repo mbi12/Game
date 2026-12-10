@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 APP_NAME = "Doppel"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 # Directories never descended into during a scan (matched case-insensitively).
 SKIP_DIR_NAMES = {

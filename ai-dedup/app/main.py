@@ -46,7 +46,7 @@ class ScanRequest(BaseModel):
 class DeleteRequest(BaseModel):
     scan_id: str
     paths: list[str]
-    mode: str = Field(default="trash", pattern="^(trash|permanent)$")
+    mode: str = "trash"          # validated in the endpoint (works on pydantic v1+v2)
 
 
 class TrashRequest(BaseModel):
@@ -198,6 +198,8 @@ def delete_files(req: DeleteRequest) -> dict:
     job = _get_job(req.scan_id)
     if job.phase not in ("done", "error"):
         raise HTTPException(409, "Scan is still running")
+    if req.mode not in ("trash", "permanent"):
+        raise HTTPException(400, "mode must be 'trash' or 'permanent'")
     root = job.root
 
     allowed: dict[str, str] = {}
