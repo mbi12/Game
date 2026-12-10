@@ -329,6 +329,10 @@ function updateDeleteButton() {
 function askDelete() {
   const n = state.selected.size;
   if (!n) return;
+  if (loadUISettings().confirmDelete === false) {
+    doDelete("trash");
+    return;
+  }
   const bytes = state.groups
     .flatMap((g) => g.files)
     .filter((f) => state.selected.get(f.path))
@@ -564,6 +568,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("#results").classList.add("hidden");
     $("#empty").classList.add("hidden");
     $("#progress").classList.add("hidden");
+    $("#settings").classList.add("hidden");
     $("#setup").classList.remove("hidden");
     $("#btn-newscan").classList.add("hidden");
   });
@@ -618,10 +623,12 @@ function mediaURL(path, root) {
 
 /* ---- theme & text size ---- */
 function applyTheme(t) {
-  document.documentElement.dataset.theme = t;
+  const dark = t === "dark" ||
+    (t === "system" && !window.matchMedia("(prefers-color-scheme: light)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
   localStorage.setItem("doppel-theme", t);
   const b = $("#btn-theme");
-  if (b) b.textContent = t === "light" ? "\u263E" : "\u2600";
+  if (b) b.textContent = dark ? "\u2600" : "\u263E";
 }
 function applyTextSize(i) {
   const steps = [13, 15, 17, 20];
@@ -796,66 +803,196 @@ async function toolDelete() {
   }
 }
 
-/* ---- settings ---- */
+/* ---- settings screen ---- */
+const UIS_DEFAULTS = {
+  visual: false, videos: true, songs: true, clutter: false,
+  sensitivity: 6, confirmDelete: true,
+};
+let settingsReturn = "setup";
+
+function loadUISettings() {
+  try {
+    return { ...UIS_DEFAULTS, ...JSON.parse(localStorage.getItem("doppel-uisettings") || "{}") };
+  } catch (e) {
+    return { ...UIS_DEFAULTS };
+  }
+}
+function saveUISettings(patch) {
+  const s = { ...loadUISettings(), ...patch };
+  localStorage.setItem("doppel-uisettings", JSON.stringify(s));
+  return s;
+}
+
+function applyScanDefaults() {
+  const s = loadUISettings();
+  $("#opt-visual").checked = s.visual;
+  $("#opt-videos").checked = s.videos;
+  $("#opt-songs").checked = s.songs;
+  $("#opt-clutter").checked = s.clutter;
+  $("#opt-threshold").value = String(s.sensitivity);
+  $("#threshold-label").textContent = thresholdLabel(s.sensitivity);
+}
+
 function renderExclusions() {
   $("#exclusion-list").innerHTML = exclusions.map((p) => `
     <span class="chip">${esc(p)} <button type="button" class="chip-x" data-path="${esc(p)}">&times;</button></span>
   `).join("") || "<span class='hint'>No exclusions yet.</span>";
   $("#exclusion-list").querySelectorAll(".chip-x").forEach((b) => {
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       exclusions = exclusions.filter((p) => p !== b.dataset.path);
       renderExclusions();
+      await postState();
     });
   });
 }
-async function openSettings() {
+
+async function postState() {
+  await api("/api/state", {
+    method: "POST",
+    body: JSON.stringify({ exclusions, trash_auto_days: Number($("#trash-days").value) }),
+  });
+}
+
+function segSet(id, val) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => {
+    b.classList.toggle("active", b.dataset.val === String(val));
+  });
+}
+
+async function showSettings() {
+  settingsReturn = (!$("#results").classList.contains("hidden")) ? "results"
+    : (!$("#empty").classList.contains("hidden")) ? "empty" : "setup";
+  ["#setup", "#progress", "#results", "#empty"].forEach((id) => $(id).classList.add("hidden"));
+  $("#settings").classList.remove("hidden");
+
+  const s = loadUISettings();
+  segSet("set-theme", localStorage.getItem("doppel-theme") || "system");
+  segSet("set-textsize", localStorage.getItem("doppel-textsize") || "1");
+  $("#set-sensitivity").value = String(s.sensitivity);
+  $("#set-visual").checked = s.visual;
+  $("#set-videos").checked = s.videos;
+  $("#set-songs").checked = s.songs;
+  $("#set-clutter").checked = s.clutter;
+  $("#set-confirm").checked = s.confirmDelete !== false;
+
+  const note = $("#reminder-note");
+  if (window.DoppelAndroid) {
+    note.textContent = "A monthly notification reminding you to check for duplicates.";
+    $("#reminder-toggle").disabled = false;
+  } else {
+    note.textContent = "Only available in the Android app (not in browser/Termux mode).";
+    $("#reminder-toggle").disabled = true;
+  }
+
   try {
     const st = await api("/api/state");
     exclusions = st.exclusions || [];
     $("#trash-days").value = String(st.trash_auto_days || 0);
   } catch (e) { /* keep defaults */ }
   renderExclusions();
-  const note = $("#reminder-note");
-  if (window.DoppelAndroid) {
-    note.textContent = "A monthly notification reminding you to check for duplicates.";
-  } else {
-    note.textContent = "Only available in the Android app (not in browser mode).";
-    $("#reminder-toggle").disabled = true;
-  }
-  const dlg = $("#dlg-settings");
-  if (!dlg.open) dlg.showModal();
-}
-async function saveSettings() {
+
   try {
-    await api("/api/state", {
-      method: "POST",
-      body: JSON.stringify({
-        exclusions,
-        trash_auto_days: Number($("#trash-days").value),
-      }),
+    const cfg = await api("/api/config");
+    $("#settings-version").textContent = "v" + cfg.version;
+    $("#about-version").textContent = "version " + cfg.version + " · everything runs on this phone";
+  } catch (e) { /* ignore */ }
+}
+
+function hideSettings() {
+  $("#settings").classList.add("hidden");
+  if (settingsReturn === "results") $("#results").classList.remove("hidden");
+  else if (settingsReturn === "empty") $("#empty").classList.remove("hidden");
+  else $("#setup").classList.remove("hidden");
+}
+
+function initSettingsScreen() {
+  $("#settings-back").addEventListener("click", hideSettings);
+
+  $("#set-theme").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    localStorage.setItem("doppel-theme", b.dataset.val);
+    applyTheme(b.dataset.val);
+    segSet("set-theme", b.dataset.val);
+  });
+  $("#set-textsize").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    applyTextSize(Number(b.dataset.val));
+    segSet("set-textsize", b.dataset.val);
+  });
+
+  $("#set-sensitivity").addEventListener("change", (e) => {
+    saveUISettings({ sensitivity: Number(e.target.value) });
+    applyScanDefaults();
+    toast("Scan defaults saved", "ok");
+  });
+  [["#set-visual", "visual"], ["#set-videos", "videos"], ["#set-songs", "songs"],
+   ["#set-clutter", "clutter"]].forEach(([id, key]) => {
+    $(id).addEventListener("change", (e) => {
+      saveUISettings({ [key]: e.target.checked });
+      applyScanDefaults();
     });
+  });
+  $("#set-confirm").addEventListener("change", (e) => {
+    saveUISettings({ confirmDelete: e.target.checked });
+  });
+
+  $("#trash-days").addEventListener("change", async () => {
+    await postState();
+    toast("Saved", "ok");
+  });
+
+  $("#reminder-toggle").addEventListener("change", (e) => {
     if (window.DoppelAndroid && window.DoppelAndroid.setReminder) {
-      window.DoppelAndroid.setReminder($("#reminder-toggle").checked ? "1" : "0");
+      window.DoppelAndroid.setReminder(e.target.checked ? "1" : "0");
+      toast("Reminder setting saved", "ok");
     }
-    toast("Settings saved", "ok");
-    $("#dlg-settings").close();
-  } catch (e) {
-    toast(e.message, "err");
-  }
+  });
+
+  $("#exclusion-add").addEventListener("click", async () => {
+    const v = $("#exclusion-input").value.trim();
+    if (v && !exclusions.includes(v)) {
+      exclusions.push(v);
+      $("#exclusion-input").value = "";
+      renderExclusions();
+      await postState();
+      toast("Folder added to never-touch list", "ok");
+    }
+  });
+
+  $("#set-reset").addEventListener("click", () => {
+    localStorage.removeItem("doppel-uisettings");
+    localStorage.removeItem("doppel-theme");
+    localStorage.removeItem("doppel-textsize");
+    applyTheme("system");
+    applyTextSize(1);
+    applyScanDefaults();
+    showSettings();
+    toast("Settings reset to defaults", "ok");
+  });
 }
 
 /* ---- wiring ---- */
 function initExtras() {
-  applyTheme(localStorage.getItem("doppel-theme") || "dark");
+  applyTheme(localStorage.getItem("doppel-theme") || "system");
   applyTextSize(Number(localStorage.getItem("doppel-textsize") || "1"));
+  applyScanDefaults();
+
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => {
+    if ((localStorage.getItem("doppel-theme") || "system") === "system") applyTheme("system");
+  });
 
   $("#btn-theme").addEventListener("click", () => {
-    applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+    const order = ["dark", "light", "system"];
+    const cur = localStorage.getItem("doppel-theme") || "system";
+    const next = order[(order.indexOf(cur) + 1) % order.length];
+    applyTheme(next);
+    toast("Theme: " + next, "ok");
   });
   $("#btn-textsize").addEventListener("click", () => {
     const cur = Number(localStorage.getItem("doppel-textsize") || "1");
     applyTextSize((cur + 1) % 4);
-    toast("Text size changed", "ok");
   });
 
   $("#search-box").addEventListener("input", renderResults);
@@ -892,14 +1029,6 @@ function initExtras() {
   });
   $("#tool-delete").addEventListener("click", toolDelete);
 
-  $("#btn-settings").addEventListener("click", openSettings);
-  $("#settings-save").addEventListener("click", saveSettings);
-  $("#exclusion-add").addEventListener("click", () => {
-    const v = $("#exclusion-input").value.trim();
-    if (v && !exclusions.includes(v)) {
-      exclusions.push(v);
-      $("#exclusion-input").value = "";
-      renderExclusions();
-    }
-  });
+  $("#btn-settings").addEventListener("click", showSettings);
+  initSettingsScreen();
 }

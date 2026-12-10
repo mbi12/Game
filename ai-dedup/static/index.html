@@ -131,6 +131,180 @@
     <h2>No duplicates found</h2>
     <p class="hint">This folder is clean. Try a looser AI similarity setting or scan a bigger folder.</p>
   </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings" class="hidden">
+    <div class="settings-head">
+      <button id="settings-back" class="btn ghost">&larr; Back</button>
+      <h2>Settings</h2>
+      <span class="chip" id="settings-version">v&hellip;</span>
+    </div>
+
+    <div class="settings-group">
+      <h3>Appearance</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Theme</div>
+            <div class="set-sub">Light, dark, or match your phone</div>
+          </div>
+          <div class="segmented" id="set-theme">
+            <button type="button" data-val="light">Light</button>
+            <button type="button" data-val="dark">Dark</button>
+            <button type="button" data-val="system">System</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Text size</div>
+            <div class="set-sub">Bigger text for easier reading</div>
+          </div>
+          <div class="segmented" id="set-textsize">
+            <button type="button" data-val="0">S</button>
+            <button type="button" data-val="1">M</button>
+            <button type="button" data-val="2">L</button>
+            <button type="button" data-val="3">XL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Scanning defaults</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Default sensitivity</div>
+            <div class="set-sub">How similar files must be to count as duplicates</div>
+          </div>
+          <select id="set-sensitivity" class="small-select">
+            <option value="3">Strict</option>
+            <option value="6" selected>Balanced</option>
+            <option value="9">Loose</option>
+            <option value="13">Very loose</option>
+          </select>
+        </div>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Look-alike photos</div>
+            <div class="set-sub">Similar pictures that are NOT necessarily copies</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-visual"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Same videos</div>
+            <div class="set-sub">Same clip saved twice, re-tagged or re-muxed</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-videos"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Same songs</div>
+            <div class="set-sub">Music saved twice or in different quality</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-songs"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Screenshot &amp; burst cleanup</div>
+            <div class="set-sub">Groups of near-identical screenshots / burst photos</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-clutter"><span class="slider"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Cleaning</h3>
+      <div class="card settings-card">
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Confirm before deleting</div>
+            <div class="set-sub">Ask for confirmation before anything is moved to trash</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-confirm"><span class="slider"></span></span>
+        </label>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Trash auto-cleanup</div>
+            <div class="set-sub">Permanently remove trashed files after a while. 0 = never (recommended)</div>
+          </div>
+          <select id="trash-days" class="small-select">
+            <option value="0" selected>Never</option>
+            <option value="30">After 30 days</option>
+            <option value="90">After 90 days</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Recoverable trash</div>
+            <div class="set-sub">Deleted files always go to the trash first and can be restored</div>
+          </div>
+          <span class="chip">Always on</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Notifications</h3>
+      <div class="card settings-card">
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Monthly reminder</div>
+            <div class="set-sub" id="reminder-note">A monthly notification to check for duplicates</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="reminder-toggle"><span class="slider"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Safety &amp; privacy</h3>
+      <div class="card settings-card">
+        <div class="set-row col">
+          <div class="set-label">My &ldquo;never touch&rdquo; list</div>
+          <div class="set-sub">Doppel will never scan or delete anything inside these folders.</div>
+          <div id="exclusion-list" class="quick-row"></div>
+          <div class="input-group">
+            <input id="exclusion-input" type="text" spellcheck="false" placeholder="/path/to/folder">
+            <button type="button" class="btn ghost" id="exclusion-add">Add</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Always protected</div>
+            <div class="set-sub">🛡️ App folders (Android/data, Android/obb), WhatsApp chat backups (WhatsApp/Databases) and system folders are never scanned or deleted.</div>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Privacy</div>
+            <div class="set-sub">Everything stays on your phone. Nothing is ever uploaded.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>About</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Doppel &mdash; AI duplicate cleaner</div>
+            <div class="set-sub" id="about-version">version &hellip;</div>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Reset all settings</div>
+            <div class="set-sub">Restore every setting to its default</div>
+          </div>
+          <button type="button" id="set-reset" class="btn ghost">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- ============ BROWSE DIALOG ============ -->
@@ -195,34 +369,6 @@
     <footer class="dlg-foot">
       <span class="hint grow" id="tool-note">Scanning is read-only until you press delete.</span>
       <button type="button" class="btn danger" id="tool-delete">Delete selected</button>
-    </footer>
-  </form>
-</dialog>
-
-<dialog id="dlg-settings">
-  <form method="dialog" class="dlg small">
-    <header class="dlg-head"><h3>Settings</h3><button class="btn ghost" value="cancel">Close</button></header>
-    <div id="settings-body" class="browse-list">
-      <h4>My "never touch" list</h4>
-      <p class="hint">Doppel will never scan or delete anything inside these folders.</p>
-      <div id="exclusion-list" class="quick-row"></div>
-      <div class="input-group">
-        <input id="exclusion-input" type="text" spellcheck="false" placeholder="/path/to/folder">
-        <button type="button" class="btn ghost" id="exclusion-add">Add</button>
-      </div>
-      <h4>Trash auto-cleanup</h4>
-      <p class="hint">Permanently remove trashed files older than a number of days. 0 = never (recommended).</p>
-      <select id="trash-days" class="small-select">
-        <option value="0" selected>Never</option>
-        <option value="30">After 30 days</option>
-        <option value="90">After 90 days</option>
-      </select>
-      <h4>Monthly reminder</h4>
-      <p class="hint" id="reminder-note">A monthly notification to check for duplicates.</p>
-      <label class="check"><input id="reminder-toggle" type="checkbox"> Monthly reminder</label>
-    </div>
-    <footer class="dlg-foot">
-      <button class="btn primary" id="settings-save" type="button">Save</button>
     </footer>
   </form>
 </dialog>

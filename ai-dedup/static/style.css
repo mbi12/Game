@@ -464,3 +464,63 @@ dialog {
   .search-box { flex: 1 1 100%; min-width: 0; }
   .stat { min-width: 120px; padding: .75rem 1rem; }
 }
+
+/* ================= settings screen ================= */
+.settings-head {
+  display: flex; align-items: center; gap: .9rem; margin: .4rem 0 1.1rem;
+}
+.settings-head h2 { margin: 0; flex: 1; font-size: 1.35rem; }
+.settings-group { margin-bottom: 1.5rem; }
+.settings-group > h3 {
+  margin: 0 0 .55rem .35rem; font-size: .82rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
+}
+.settings-card { padding: .35rem 1.15rem; margin-bottom: 0; }
+.set-row {
+  display: flex; align-items: center; gap: 1rem;
+  padding: .95rem .25rem; border-bottom: 1px solid var(--border);
+}
+.set-row:last-child { border-bottom: 0; }
+.set-row.col { flex-direction: column; align-items: stretch; gap: .55rem; }
+.set-info { flex: 1; min-width: 0; }
+.set-label { font-weight: 600; font-size: .95rem; }
+.set-sub { color: var(--muted); font-size: .8rem; line-height: 1.45; margin-top: .15rem; }
+
+/* iOS-style switch */
+.switch { position: relative; display: inline-block; width: 50px; height: 28px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute; inset: 0; cursor: pointer; border-radius: 999px;
+  background: var(--border); transition: background .18s;
+}
+.slider::before {
+  content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+  border-radius: 50%; background: #fff; transition: transform .18s;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+}
+.switch input:checked + .slider {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.switch input:checked + .slider::before { transform: translateX(22px); }
+.switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* segmented control */
+.segmented {
+  display: inline-flex; background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: 11px; padding: 3px; flex-shrink: 0;
+}
+.segmented button {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  padding: .42rem .85rem; border-radius: 8px; font-size: .82rem; font-weight: 600;
+  transition: background .12s, color .12s;
+}
+.segmented button.active {
+  background: var(--card); color: var(--text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .22);
+}
+
+@media (max-width: 640px) {
+  .set-row { flex-wrap: wrap; }
+  .set-row .segmented { margin-left: auto; }
+  .settings-head h2 { font-size: 1.15rem; }
+}
