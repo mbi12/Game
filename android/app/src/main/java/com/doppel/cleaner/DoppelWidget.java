@@ -24,7 +24,7 @@ public class DoppelWidget extends AppWidgetProvider {
         String cleaned = "";
         try {
             StatFs st = new StatFs(Environment.getDataDirectory().getAbsolutePath());
-            free = android.text.Formatter.formatFileSize(c, st.getAvailableBytes());
+            free = human(st.getAvailableBytes());
         } catch (Exception ignored) {
         }
         try {
@@ -37,7 +37,7 @@ public class DoppelWidget extends AppWidgetProvider {
                 JSONObject o = new JSONObject(new String(b, StandardCharsets.UTF_8));
                 long lc = o.optLong("last_clean", 0);
                 if (lc > 0) {
-                    cleaned = "\nCleaned " + android.text.Formatter.formatFileSize(c, lc);
+                    cleaned = "\nCleaned " + human(lc);
                 }
             }
         } catch (Exception ignored) {
@@ -50,5 +50,18 @@ public class DoppelWidget extends AppWidgetProvider {
                     PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE));
             mgr.updateAppWidget(id, v);
         }
+    }
+
+    private static String human(long bytes) {
+        if (bytes >= 1L << 30) {
+            return String.format(java.util.Locale.US, "%.1f GB", bytes / (double) (1L << 30));
+        }
+        if (bytes >= 1L << 20) {
+            return String.format(java.util.Locale.US, "%.1f MB", bytes / (double) (1L << 20));
+        }
+        if (bytes >= 1L << 10) {
+            return String.format(java.util.Locale.US, "%.0f KB", bytes / (double) (1L << 10));
+        }
+        return bytes + " B";
     }
 }
