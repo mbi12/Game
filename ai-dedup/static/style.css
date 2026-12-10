@@ -340,3 +340,127 @@ dialog::backdrop { background: rgba(5, 8, 12, .65); backdrop-filter: blur(3px); 
   padding: .8rem; border-radius: 10px;
 }
 #settings-body h4 { margin: 1rem 0 .35rem; }
+
+/* ================= design polish (v1.3) ================= */
+
+/* header: floats nicely, wraps on small screens */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+.top-actions { flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+.top-actions .btn {
+  padding: .55rem .95rem; border-radius: 999px; font-size: .88rem;
+  line-height: 1.2; white-space: nowrap;
+}
+.tagline { letter-spacing: .01em; }
+
+/* buttons: pill shape, soft shadows */
+.btn {
+  border-radius: 12px; font-weight: 600; letter-spacing: .01em;
+  transition: filter .15s, transform .08s, border-color .15s;
+}
+.btn.primary { box-shadow: 0 6px 18px rgba(79, 140, 255, .35); }
+.btn.danger { box-shadow: 0 6px 18px rgba(242, 85, 90, .3); }
+.btn.big { border-radius: 14px; }
+.btn.ghost { border-radius: 999px; }
+.btn:focus-visible, .chip:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+/* cards */
+.card {
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--card), var(--card-2));
+  border: 1px solid var(--border);
+}
+.group {
+  border-radius: 16px;
+  transition: border-color .15s, transform .12s;
+}
+.group:hover { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+
+/* badges for every group kind */
+.badge {
+  border-radius: 999px; padding: .3rem .7rem; font-size: .74rem;
+  font-weight: 700; letter-spacing: .02em;
+}
+.badge.near-image { background: rgba(79, 140, 255, .15); color: var(--accent); }
+.badge.near-video { background: rgba(236, 72, 153, .16); color: #ec4899; }
+.badge.near-audio { background: rgba(20, 184, 166, .16); color: #14b8a6; }
+.badge.near-text  { background: rgba(251, 191, 36, .14); color: var(--warn); }
+.badge.exact      { background: rgba(52, 211, 153, .15); color: var(--ok); }
+.badge.visual     { background: rgba(167, 139, 250, .17); color: #a78bfa; }
+.badge.mixed      { background: rgba(139, 152, 169, .18); color: var(--muted); }
+
+/* form controls */
+input[type="checkbox"] { accent-color: var(--accent); width: 17px; height: 17px; }
+.check {
+  padding: .55rem .75rem; border-radius: 12px; border: 1px solid transparent;
+  transition: border-color .12s, background .12s;
+}
+.check:hover { border-color: var(--border); background: var(--bg-soft); }
+input, select {
+  border-radius: 11px; border: 1px solid var(--border);
+  background: var(--bg-soft); color: var(--text);
+}
+.options {
+  border-radius: 14px; background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.options summary {
+  font-weight: 600; color: var(--text); font-size: .92rem;
+  padding: .15rem 0;
+}
+.opt-grid { gap: .55rem; }
+
+/* chips */
+.chip {
+  border-radius: 999px; font-weight: 600;
+  transition: background .12s, color .12s, border-color .12s;
+}
+
+/* progress */
+.progress-track { border-radius: 999px; height: 12px; }
+.progress-fill {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent));
+  background-size: 200% 100%;
+  animation: sheen 2.2s linear infinite;
+}
+@keyframes sheen { from { background-position: 0% 0; } to { background-position: -200% 0; } }
+
+/* file rows */
+.file { border-radius: 13px; transition: border-color .12s, opacity .12s; }
+.file:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+
+/* dialogs */
+dialog {
+  border-radius: 18px; border: 1px solid var(--border);
+  background: var(--card); color: var(--text); padding: 0;
+  box-shadow: var(--shadow);
+}
+.dlg-head h3 { margin: 0; font-size: 1.08rem; }
+.browse-row, .trash-row { border-radius: 11px; }
+.browse-row:hover, .trash-row:hover { background: var(--bg-soft); }
+
+/* stats */
+.stat {
+  border-radius: 15px; border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--card-2), var(--card));
+}
+
+/* safety note */
+.safety { border-radius: 13px; }
+
+/* compact rows on phones */
+@media (max-width: 640px) {
+  .brand h1 { font-size: 1.05rem; }
+  .tagline { font-size: .68rem; }
+  .top-actions .btn { padding: .5rem .8rem; font-size: .82rem; }
+  .toolbar { padding: .75rem .9rem; }
+  .search-box { flex: 1 1 100%; min-width: 0; }
+  .stat { min-width: 120px; padding: .75rem 1rem; }
+}
