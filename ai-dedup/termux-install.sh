@@ -14,38 +14,44 @@ echo "============================================"
 echo
 
 echo "[1/3] Checking Python and libraries..."
-pkg update -y >/dev/null 2>&1 || true
-pkg install -y python >/dev/null 2>&1 || true
-pkg install -y python-numpy python-pillow >/dev/null 2>&1 || true
+pkg update -y 2>&1 | tail -1
+pkg install -y python python-numpy python-pillow 2>&1 | tail -1
 
-MISSING=""
-python -c "import numpy" 2>/dev/null || MISSING="$MISSING numpy"
-python -c "import PIL" 2>/dev/null || MISSING="$MISSING pillow"
-if [ -n "$MISSING" ]; then
-    echo "      Installing$MISSING with pip (takes a few minutes)..."
-    python -m pip install --upgrade pip >/dev/null 2>&1 || true
-    for p in $MISSING; do python -m pip install "$p"; done
-fi
-
-echo "[2/3] Requesting access to your phone storage."
-echo "      A system dialog may appear - tap ALLOW/OK."
-termux-setup-storage >/dev/null 2>&1 || true
-
-echo "[3/3] Verifying..."
+echo
+echo "      Verifying:"
 python - <<'PYEOF'
 import importlib, sys
-missing = []
+ok = True
 for m in ("numpy", "PIL"):
     try:
-        importlib.import_module(m)
-    except ImportError:
-        missing.append(m)
-if missing:
-    print("Still missing:", ", ".join(missing))
+        mod = importlib.import_module(m)
+        print(f"      {m}: OK {getattr(mod, '__version__', '')}")
+    except BaseException as e:
+        ok = False
+        print(f"      {m}: FAILED -> {type(e).__name__}: {e}")
+if not ok:
+    print()
+    print("      A library is broken. In Termux this is usually a package")
+    print("      mismatch (it can also break curl), fixed by:")
+    print()
+    print("          pkg upgrade -y")
+    print()
+    print("      Then run 'bash termux-install.sh' again.")
     sys.exit(1)
-print("All parts ready - Doppel runs on plain Python + NumPy + Pillow.")
 PYEOF
 
+echo
+if [ -d "$HOME/storage/shared" ]; then
+    echo "[2/3] Phone storage already set up - skipping."
+else
+    echo "[2/3] Requesting phone storage access."
+    echo "      If a system dialog appears, tap ALLOW/OK."
+    echo "      If the terminal asks (y/n), type y and press Enter."
+    termux-setup-storage || true
+fi
+
+echo
+echo "[3/3] All checks passed."
 echo
 echo "============================================"
 echo "  Installation complete!"

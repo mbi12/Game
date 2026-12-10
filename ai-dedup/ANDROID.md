@@ -73,15 +73,19 @@ cd ~/Doppel && python run.py --root /sdcard --no-open
 
 ### If the download fails
 
-- **`CANNOT LINK EXECUTABLE` or SSL errors** — your Termux packages are out of
-  sync (common after a partial update). Repair with:
+- **`CANNOT LINK EXECUTABLE` or `cannot locate symbol` errors** (from curl,
+  wget, or a library that says "FAILED" in the installer) — your Termux
+  packages are out of sync (common after a partial update). Repair with:
 
   ```sh
   pkg upgrade -y
   ```
 
-  then retry Step 2. This also fixes a broken `curl`/`wget` if you see
-  `cannot locate symbol` errors from them.
+  then run `bash termux-install.sh` again.
+
+- **The installer seems stuck** — it may be asking a hidden `(y/n)` question.
+  Type `y` and press Enter. If nothing happens, press **Ctrl+C** and run
+  `bash termux-install.sh` again (the latest version shows its questions).
 
 - **Download the zip in Chrome instead** (it goes to the `Download` folder),
   then copy and unpack it — no `unzip` needed:
