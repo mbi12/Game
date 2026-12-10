@@ -29,9 +29,26 @@ jobs:
       - name: Build APK
         run: |
           cd android
-          /opt/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace
+          set +e
+          /opt/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace > /tmp/gradle.log 2>&1
+          CODE=$?
+          tail -c 20000 /tmp/gradle.log > ../dist/last-apk-build.log
+          cd ..
+          if [ $CODE -eq 0 ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist/Doppel-Android-v1.0.0.apk
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/last-apk-build.log
+          if [ $CODE -eq 0 ]; then git add dist/Doppel-Android-v1.0.0.apk; fi
+          git pull --rebase --autostash origin arena/825bca5c-game
+          git commit -m "ci: android build log (exit $CODE)" || true
+          git push origin arena/825bca5c-game
+          exit $CODE
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: doppel-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
