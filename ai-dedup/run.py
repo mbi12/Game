@@ -5,7 +5,8 @@ Usage:
     python run.py [--host 127.0.0.1] [--port 8000] [--root /path/to/folder]
 
 The web UI talks to this process, which has direct filesystem access — run it
-on the machine whose files you want to clean (your PC or a server).
+on the machine whose files you want to clean (your PC, server, or Android
+phone via Termux). Standard library + Pillow/NumPy only, so it starts fast.
 """
 
 from __future__ import annotations
@@ -39,8 +40,8 @@ def main() -> None:
 
         threading.Thread(target=_open_browser, daemon=True).start()
 
-    import uvicorn
-    uvicorn.run("app.main:app", host=args.host, port=args.port)
+    from app.server import serve
+    serve(args.host, args.port)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,4 @@
-fastapi>=0.110
-uvicorn>=0.29
+# Doppel runs on the Python standard library plus these two.
+# On Android/Termux install them with: pkg install python-numpy python-pillow
 pillow>=10.0
 numpy>=1.26
-# optional but recommended: ORB local-feature verification for visual matching
-opencv-python-headless>=4.9

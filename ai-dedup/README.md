@@ -126,6 +126,7 @@ duplicate groups (exact / near-duplicate) do pre-select the redundant copies.
 
 ## Requirements
 
-Python 3.10+ · FastAPI · Uvicorn · Pillow · NumPy (see `requirements.txt`).
-Tested on Linux; works anywhere Python runs — Windows, macOS and Android
-(via Termux, see `ANDROID.md`). The interface is a mobile-first PWA.
+Python 3.10+ · Pillow · NumPy — that is all (see `requirements.txt`). No
+compiled dependencies, no frameworks: the server runs on Python's standard
+library, so the app works on any modern Python — Windows, macOS, Linux and
+Android (via Termux, see `ANDROID.md`). The interface is a mobile-first PWA.

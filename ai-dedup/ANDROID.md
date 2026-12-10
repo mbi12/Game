@@ -8,63 +8,66 @@ that through one of the setups below. Pick whichever fits you.
 ## Option A — run it ON your phone (Termux) — full features
 
 This runs the whole app on your Android phone: scan your photos/files, see
-duplicates, and delete them with the recoverable trash.
+duplicates, and delete them with the recoverable trash. The app downloads
+itself inside Termux — no file copying needed.
 
-> **What is Termux?** It is a free terminal app from F-Droid that lets your
-> phone run tools like Python. It is not in the Play Store (that version is
-> outdated) — get it here:
+> **What is Termux?** A free terminal app that lets your phone run tools like
+> Python. Get it from F-Droid (the Play Store version is outdated):
 > **https://f-droid.org/packages/com.termux/**
 
-1. **Install Termux** from the F-Droid link above and open it.
+**Step 1 — open Termux and paste this (install the runtime):**
 
-2. **Get the app onto the phone.** Download the Doppel zip in Chrome (it goes
-   to `Downloads`). Then in Termux, paste this (one line at a time):
+```sh
+pkg update && pkg install -y python python-numpy python-pillow curl unzip
+```
 
-   ```sh
-   pkg update
-   pkg install python unzip
-   termux-setup-storage
-   ```
+**Step 2 — paste this (download the app and set it up):**
 
-   Tap **Allow** when Android asks for file access.
+```sh
+termux-setup-storage; cd ~ && curl -L -o doppel.zip https://github.com/mbi12/Game/raw/arena/825bca5c-game/dist/Doppel-AI-Duplicate-Cleaner-v1.2.0.zip && unzip -o doppel.zip && cd Doppel && bash termux-install.sh
+```
 
-   ```sh
-   cp /sdcard/Download/Doppel-AI-Duplicate-Cleaner-*.zip ~
-   cd ~
-   unzip Doppel-AI-Duplicate-Cleaner-*.zip
-   cd Doppel
-   ```
+If Android shows a file-access dialog, tap **Allow**.
 
-3. **Install the app** (first time only, a few minutes):
+**Step 3 — start the app:**
 
-   ```sh
-   bash termux-install.sh
-   ```
+```sh
+python run.py --root /sdcard --no-open
+```
 
-4. **Start Doppel:**
+Now open **Chrome** and go to: **http://127.0.0.1:8000**
 
-   ```sh
-   python run.py --root /sdcard --no-open
-   ```
+**Step 4 — make it feel like an app:** in Chrome's menu (⋮) tap **Add to
+Home screen** — a Doppel icon appears on your phone and opens full-screen.
 
-   Now open **Chrome** and go to: **http://127.0.0.1:8000**
+To stop the app, switch to Termux and press **Ctrl+C** (or close Termux).
+To start it again later, open Termux and run:
 
-5. **Make it feel like an app:** in Chrome's menu (⋮) tap **Add to Home
-   screen** — a Doppel icon appears on your phone and opens full-screen.
-
-6. To stop the app, switch to Termux and press **Ctrl+C** (or close Termux).
-   To start it again later, open Termux and run:
-
-   ```sh
-   cd ~/Doppel && python run.py --root /sdcard --no-open
-   ```
+```sh
+cd ~/Doppel && python run.py --root /sdcard --no-open
+```
 
 **Notes**
 - The scan root `/sdcard` covers your phone storage (DCIM, Pictures,
-  Downloads, documents...). You can also pick any folder in the app's Browse.
-- The *visual look-alike* AI works in a lighter mode on phones (no OpenCV);
-  exact and near-duplicate detection are identical to the desktop version.
+  Downloads, documents...). If it doesn't open, try
+  `python run.py --root ~/storage/shared --no-open` instead.
 - Doppel never uploads anything. All scanning happens on your phone.
+- The visual look-alike AI works in a lighter mode on phones (no OpenCV);
+  exact and near-duplicate detection are identical to the desktop version.
+
+### If the download fails
+
+You can also download the zip in Chrome first (it goes to `Download`), then
+in Termux run:
+
+```sh
+termux-setup-storage
+cp /sdcard/Download/Doppel-AI-Duplicate-Cleaner-*.zip ~ && cd ~ && unzip -o Doppel-AI-Duplicate-Cleaner-*.zip && cd Doppel && bash termux-install.sh
+```
+
+If `cp` says the file is not there, check the name with `ls /sdcard/Download/`
+— some browsers save under a slightly different name; rename it with
+`mv /sdcard/Download/<name> ~/doppel.zip` and `unzip -o ~/doppel.zip`.
 
 ---
 
