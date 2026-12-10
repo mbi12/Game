@@ -1,0 +1,37 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Copy Doppel engine into the Android project
+        run: |
+          mkdir -p android/app/src/main/python
+          cp -r ai-dedup/app android/app/src/main/python/
+          cp -r ai-dedup/static android/app/src/main/python/
+          rm -rf android/app/src/main/python/app/__pycache__
+
+      - name: Install Gradle
+        run: |
+          curl -sL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /opt
+
+      - name: Build APK
+        run: |
+          cd android
+          /opt/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: doppel-apk
+          path: android/app/build/outputs/apk/debug/*.apk

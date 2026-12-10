@@ -69,6 +69,8 @@ def _need(cond: bool, msg: str) -> None:
 def _platform() -> str:
     if os.environ.get("PREFIX", "").startswith("/data/data/com.termux"):
         return "android"
+    if os.path.isdir("/sdcard") and os.path.isdir("/data/data"):
+        return "android"      # the bundled Android (APK) build
     return "other"
 
 
