@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<title>Doppel — AI Duplicate Cleaner</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='16' height='16' rx='4' fill='%234f8cff'/%3E%3Crect x='12' y='12' width='16' height='16' rx='4' fill='%232dd4bf' opacity='.85'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="3" y="3" width="16" height="16" rx="4" fill="#4f8cff"/>
+      <rect x="13" y="13" width="16" height="16" rx="4" fill="#2dd4bf" opacity=".9"/>
+    </svg>
+    <div>
+      <h1>Doppel</h1>
+      <p class="tagline">AI duplicate cleaner &middot; exact &amp; near-duplicate detection</p>
+    </div>
+  </div>
+  <nav class="top-actions">
+    <button id="btn-newscan" class="btn ghost hidden">New scan</button>
+    <button id="btn-tools" class="btn ghost">Tools</button>
+    <button id="btn-trash" class="btn ghost">Trash <span id="trash-badge" class="badge-count hidden">0</span></button>
+    <button id="btn-settings" class="btn ghost" title="Settings">&#9881;</button>
+    <button id="btn-theme" class="btn ghost" title="Light / dark">&#9788;</button>
+    <button id="btn-textsize" class="btn ghost" title="Text size">Aa</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ SETUP ============ -->
+  <section id="setup" class="card">
+    <h2>Scan a folder</h2>
+    <p class="hint">Choose a root folder or drive to scan. The app reads files directly from this machine — nothing is uploaded.</p>
+    <div class="row">
+      <div class="field grow">
+        <label for="root-path">Root folder</label>
+        <div class="input-group">
+          <input id="root-path" type="text" spellcheck="false" placeholder="/path/to/folder">
+          <button id="btn-browse" class="btn ghost">Browse&hellip;</button>
+        </div>
+        <div id="root-quick" class="quick-row"></div>
+        <p id="root-hint" class="hint"></p>
+      </div>
+    </div>
+    <details class="options">
+      <summary>Options</summary>
+      <div class="opt-grid">
+        <div class="field">
+          <label for="opt-threshold">AI similarity — <span id="threshold-label">balanced</span></label>
+          <input id="opt-threshold" type="range" min="1" max="14" value="6">
+          <div class="range-ends"><span>strict</span><span>loose</span></div>
+        </div>
+        <div class="field">
+          <label for="opt-minsize">Minimum file size</label>
+          <select id="opt-minsize">
+            <option value="1" selected>any size</option>
+            <option value="4096">4 KB</option>
+            <option value="65536">64 KB</option>
+            <option value="1048576">1 MB</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-visual" type="checkbox"> Also find look-alike photos <span class="sub">(similar pictures — NOT necessarily copies. Leave off for real duplicates only)</span></label>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-videos" type="checkbox" checked> Same videos <span class="sub">(same clip saved twice, re-tagged or re-muxed)</span></label>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-songs" type="checkbox" checked> Same songs <span class="sub">(music saved twice or in different quality)</span></label>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-clutter" type="checkbox"> Screenshot &amp; burst cleanup <span class="sub">(groups of near-identical screenshots / burst photos)</span></label>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-hidden" type="checkbox"> Include hidden files &amp; folders</label>
+        </div>
+      </div>
+    </details>
+    <p class="safety">🛡️ Your phone stays safe: Doppel never touches app folders (<code>Android/data</code>, <code>Android/obb</code>), WhatsApp chat backups (<code>WhatsApp/Databases</code>), system folders, or hidden app data. Those are protected and skipped automatically.</p>
+    <div class="row end">
+      <button id="btn-scan" class="btn primary big">Scan for duplicates</button>
+    </div>
+  </section>
+
+  <!-- ============ PROGRESS ============ -->
+  <section id="progress" class="card hidden">
+    <h2 id="phase-label">Scanning&hellip;</h2>
+    <div class="progress-track"><div id="progress-bar" class="progress-fill"></div></div>
+    <p id="progress-detail" class="hint mono"></p>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results" class="hidden">
+    <div class="stats" id="stats"></div>
+    <p class="safety">🛡️ Protected folders are never scanned or deleted — only your own duplicate files appear here. Deletions go to the recoverable trash.</p>
+    <div class="toolbar card">
+      <div class="filters" id="filters">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="image">Images</button>
+        <button class="chip" data-filter="text">Text</button>
+        <button class="chip" data-filter="other">Other</button>
+      </div>
+      <input id="search-box" class="small-select search-box" type="search" placeholder="Search in results&hellip;">
+      <button id="btn-safeclean" class="btn primary">✨ Safe clean</button>
+      <div class="spacer"></div>
+      <select id="sort" class="small-select">
+        <option value="savings">Biggest savings</option>
+        <option value="count">Most copies</option>
+      </select>
+      <button id="btn-delete" class="btn danger">Delete selected (0)</button>
+    </div>
+    <div id="groups"></div>
+    <p id="scan-errors" class="hint warn hidden"></p>
+  </section>
+
+  <!-- ============ EMPTY STATE ============ -->
+  <section id="empty" class="empty hidden">
+    <svg viewBox="0 0 64 64" class="empty-icon" aria-hidden="true">
+      <circle cx="27" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="4"/>
+      <line x1="39" y1="39" x2="55" y2="55" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <h2>No duplicates found</h2>
+    <p class="hint">This folder is clean. Try a looser AI similarity setting or scan a bigger folder.</p>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings" class="hidden">
+    <div class="settings-head">
+      <button id="settings-back" class="btn ghost">&larr; Back</button>
+      <h2>Settings</h2>
+      <span class="chip" id="settings-version">v&hellip;</span>
+    </div>
+
+    <div class="settings-group">
+      <h3>Appearance</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Theme</div>
+            <div class="set-sub">Light, dark, or match your phone</div>
+          </div>
+          <div class="segmented" id="set-theme">
+            <button type="button" data-val="light">Light</button>
+            <button type="button" data-val="dark">Dark</button>
+            <button type="button" data-val="system">System</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Text size</div>
+            <div class="set-sub">Bigger text for easier reading</div>
+          </div>
+          <div class="segmented" id="set-textsize">
+            <button type="button" data-val="0">S</button>
+            <button type="button" data-val="1">M</button>
+            <button type="button" data-val="2">L</button>
+            <button type="button" data-val="3">XL</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Scanning defaults</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Default sensitivity</div>
+            <div class="set-sub">How similar files must be to count as duplicates</div>
+          </div>
+          <select id="set-sensitivity" class="small-select">
+            <option value="3">Strict</option>
+            <option value="6" selected>Balanced</option>
+            <option value="9">Loose</option>
+            <option value="13">Very loose</option>
+          </select>
+        </div>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Look-alike photos</div>
+            <div class="set-sub">Similar pictures that are NOT necessarily copies</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-visual"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Same videos</div>
+            <div class="set-sub">Same clip saved twice, re-tagged or re-muxed</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-videos"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Same songs</div>
+            <div class="set-sub">Music saved twice or in different quality</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-songs"><span class="slider"></span></span>
+        </label>
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Screenshot &amp; burst cleanup</div>
+            <div class="set-sub">Groups of near-identical screenshots / burst photos</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-clutter"><span class="slider"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Cleaning</h3>
+      <div class="card settings-card">
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Confirm before deleting</div>
+            <div class="set-sub">Ask for confirmation before anything is moved to trash</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="set-confirm"><span class="slider"></span></span>
+        </label>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Trash auto-cleanup</div>
+            <div class="set-sub">Permanently remove trashed files after a while. 0 = never (recommended)</div>
+          </div>
+          <select id="trash-days" class="small-select">
+            <option value="0" selected>Never</option>
+            <option value="30">After 30 days</option>
+            <option value="90">After 90 days</option>
+          </select>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Recoverable trash</div>
+            <div class="set-sub">Deleted files always go to the trash first and can be restored</div>
+          </div>
+          <span class="chip">Always on</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Notifications</h3>
+      <div class="card settings-card">
+        <label class="set-row">
+          <div class="set-info">
+            <div class="set-label">Monthly reminder</div>
+            <div class="set-sub" id="reminder-note">A monthly notification to check for duplicates</div>
+          </div>
+          <span class="switch"><input type="checkbox" id="reminder-toggle"><span class="slider"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Safety &amp; privacy</h3>
+      <div class="card settings-card">
+        <div class="set-row col">
+          <div class="set-label">My &ldquo;never touch&rdquo; list</div>
+          <div class="set-sub">Doppel will never scan or delete anything inside these folders.</div>
+          <div id="exclusion-list" class="quick-row"></div>
+          <div class="input-group">
+            <input id="exclusion-input" type="text" spellcheck="false" placeholder="/path/to/folder">
+            <button type="button" class="btn ghost" id="exclusion-add">Add</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Always protected</div>
+            <div class="set-sub">🛡️ App folders (Android/data, Android/obb), WhatsApp chat backups (WhatsApp/Databases) and system folders are never scanned or deleted.</div>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Privacy</div>
+            <div class="set-sub">Everything stays on your phone. Nothing is ever uploaded.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>About</h3>
+      <div class="card settings-card">
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Doppel &mdash; AI duplicate cleaner</div>
+            <div class="set-sub" id="about-version">version &hellip;</div>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-info">
+            <div class="set-label">Reset all settings</div>
+            <div class="set-sub">Restore every setting to its default</div>
+          </div>
+          <button type="button" id="set-reset" class="btn ghost">Reset</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============ BROWSE DIALOG ============ -->
+<dialog id="dlg-browse">
+  <form method="dialog" class="dlg">
+    <header class="dlg-head">
+      <h3>Choose a folder</h3>
+      <button class="icon-btn" value="cancel" aria-label="Close">&times;</button>
+    </header>
+    <div class="breadcrumb mono" id="browse-crumbs"></div>
+    <div class="browse-list" id="browse-list"></div>
+    <footer class="dlg-foot">
+      <button class="btn ghost" id="browse-up" type="button">Up</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn primary" id="browse-choose" type="button">Use this folder</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ TRASH DIALOG ============ -->
+<dialog id="dlg-trash">
+  <form method="dialog" class="dlg">
+    <header class="dlg-head">
+      <h3>Trash — recoverable deleted files</h3>
+      <button class="icon-btn" value="cancel" aria-label="Close">&times;</button>
+    </header>
+    <div class="trash-list" id="trash-list"></div>
+    <footer class="dlg-foot">
+      <button class="btn ghost" id="trash-empty" type="button">Empty trash (permanent)</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" value="cancel">Close</button>
+      <button class="btn primary" id="trash-restore-all" type="button">Restore all</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ CONFIRM DIALOG ============ -->
+<dialog id="dlg-confirm">
+  <form method="dialog" class="dlg small">
+    <header class="dlg-head"><h3 id="confirm-title">Confirm</h3></header>
+    <p id="confirm-body" class="hint"></p>
+    <footer class="dlg-foot">
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn danger" id="confirm-danger" type="button">Delete</button>
+      <button class="btn primary" id="confirm-ok" type="button">OK</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-tools">
+  <form method="dialog" class="dlg">
+    <header class="dlg-head"><h3>Tools</h3><button class="btn ghost" value="cancel">Close</button></header>
+    <div class="tool-tabs" id="tool-tabs">
+      <button type="button" class="chip active" data-tab="big">Biggest files</button>
+      <button type="button" class="chip" data-tab="sizes">Storage map</button>
+      <button type="button" class="chip" data-tab="old">Old files</button>
+      <button type="button" class="chip" data-tab="junk">Junk sweep</button>
+      <button type="button" class="chip" data-tab="recent">Recent checks</button>
+    </div>
+    <div class="browse-list" id="tool-body"><p class="hint">Choose a tab.</p></div>
+    <footer class="dlg-foot">
+      <span class="hint grow" id="tool-note">Scanning is read-only until you press delete.</span>
+      <button type="button" class="btn danger" id="tool-delete">Delete selected</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-preview">
+  <form method="dialog" class="dlg preview-dlg">
+    <header class="dlg-head"><h3 id="preview-title">Preview</h3><button class="btn ghost" value="cancel">Close</button></header>
+    <div id="preview-body" class="preview-body"></div>
+    <footer class="dlg-foot">
+      <button type="button" class="btn ghost" id="preview-prev">&larr; Previous</button>
+      <button type="button" class="btn ghost" id="preview-next">Next &rarr;</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="dlg-summary">
+  <form method="dialog" class="dlg small">
+    <header class="dlg-head"><h3>✨ Cleaning summary</h3></header>
+    <div id="summary-body" class="hint"></div>
+    <footer class="dlg-foot">
+      <button class="btn primary" value="ok">Done</button>
+    </footer>
+  </form>
+</dialog>
+
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
