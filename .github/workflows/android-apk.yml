@@ -26,14 +26,14 @@ jobs:
 
       - name: Install Gradle
         run: |
-          curl -sL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          curl -sL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /opt
 
       - name: Build APK
         run: |
           cd android
           set +e
-          /opt/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace > /tmp/gradle.log 2>&1
+          /opt/gradle-9.3.1/bin/gradle assembleDebug --no-daemon --stacktrace > /tmp/gradle.log 2>&1
           CODE=$?
           tail -c 20000 /tmp/gradle.log > ../dist/last-apk-build.log
           cd ..

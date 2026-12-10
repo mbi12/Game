@@ -4,7 +4,10 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.5.2'
-        classpath 'com.chaquo.python:gradle-plugin:15.0.1'
+        classpath 'com.android.tools.build:gradle:9.1.1'
     }
+}
+
+plugins {
+    id 'com.chaquo.python' version '17.2.0' apply false
 }
