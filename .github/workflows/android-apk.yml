@@ -17,6 +17,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
       - name: Copy Doppel engine into the Android project
         run: |
           mkdir -p android/app/src/main/python

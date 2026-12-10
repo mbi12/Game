@@ -21,6 +21,7 @@ android {
 
         python {
             version "3.13"
+            buildPython "python3.13"
             pip {
                 install "pillow"
             }
