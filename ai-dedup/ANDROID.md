@@ -64,9 +64,12 @@ cd ~/Doppel && python run.py --root /sdcard --no-open
 ```
 
 **Notes**
-- The scan root `/sdcard` covers your phone storage (DCIM, Pictures,
-  Downloads, documents...). If it doesn't open, try
-  `python run.py --root ~/storage/shared --no-open` instead.
+- **`/sdcard` IS your phone's internal storage** on Android (confusing name,
+  but it's where DCIM/Camera photos, Pictures, Download, Documents and app
+  files live). Scanning `/sdcard` scans the phone itself. The app shows
+  one-tap buttons (Camera photos, Pictures, Download, SD card, ...) to pick
+  exactly what to scan; a real memory card appears as its own "SD card"
+  button (`/storage/XXXX-XXXX`).
 - Doppel never uploads anything. All scanning happens on your phone.
 - **NumPy is optional.** If Termux's numpy is broken on your device
   (`cannot locate symbol` errors), the app still runs — it just analyses

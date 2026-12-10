@@ -142,6 +142,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .badge.near-text  { background: rgba(251, 191, 36, .14); color: var(--warn); }
 .badge.mixed      { background: rgba(139, 152, 169, .18); color: var(--muted); }
 .sub { color: var(--muted); font-weight: 400; }
+.quick-row { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .7rem; }
+.quick-row .chip { cursor: pointer; }
 .g-meta { color: var(--muted); font-size: .84rem; }
 .g-save { margin-left: auto; font-weight: 700; color: var(--accent-2); font-size: .95rem; }
 

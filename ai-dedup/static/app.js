@@ -62,6 +62,24 @@ async function loadConfig() {
   try {
     const cfg = await api("/api/config");
     $("#root-path").value = cfg.default_root || cfg.home || "/";
+    const box = $("#root-quick");
+    if (box && Array.isArray(cfg.quick_roots) && cfg.quick_roots.length) {
+      box.innerHTML = cfg.quick_roots.map((r) =>
+        `<button type="button" class="chip quick" data-path="${esc(r.path)}">${esc(r.label)}</button>`
+      ).join("");
+      box.querySelectorAll(".quick").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $("#root-path").value = btn.dataset.path;
+          box.querySelectorAll(".quick").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+    }
+    const hint = $("#root-hint");
+    if (hint && cfg.platform === "android") {
+      hint.textContent =
+        "On Android, \u201c/sdcard\u201d is your phone's internal storage \u2014 camera photos, pictures, downloads and documents all live there. The buttons above scan a specific area.";
+    }
   } catch (e) {
     toast(`Cannot reach server: ${e.message}`, "err");
   }

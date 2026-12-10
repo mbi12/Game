@@ -66,6 +66,43 @@ def _need(cond: bool, msg: str) -> None:
         raise HTTPError(400, msg)
 
 
+def _platform() -> str:
+    if os.environ.get("PREFIX", "").startswith("/data/data/com.termux"):
+        return "android"
+    return "other"
+
+
+def _quick_roots() -> list[dict]:
+    """Friendly scan targets shown as one-tap buttons in the UI."""
+    out: list[dict] = []
+
+    def add(label: str, path: str) -> None:
+        p = Path(path).expanduser()
+        try:
+            if p.is_dir():
+                out.append({"label": label, "path": str(p)})
+        except OSError:
+            pass
+
+    if _platform() == "android":
+        add("All phone storage", "/sdcard")
+        add("Camera photos", "/sdcard/DCIM")
+        add("Pictures", "/sdcard/Pictures")
+        add("Download", "/sdcard/Download")
+        add("Documents", "/sdcard/Documents")
+        add("Music", "/sdcard/Music")
+        try:  # a physical SD card shows up as /storage/XXXX-XXXX
+            for child in Path("/storage").iterdir():
+                if re.fullmatch(r"[0-9A-F]{4}-[0-9A-F]{4}", child.name):
+                    add("SD card", str(child))
+        except OSError:
+            pass
+    else:
+        add("Home folder", str(Path.home()))
+        add("Whole computer", "/")
+    return out
+
+
 # ---------------------------------------------------------------------------
 # request handler
 # ---------------------------------------------------------------------------
@@ -179,6 +216,8 @@ class Handler(BaseHTTPRequestHandler):
             "version": APP_VERSION,
             "default_root": os.environ.get("DOPPEL_ROOT") or str(Path.home()),
             "home": str(Path.home()),
+            "platform": _platform(),
+            "quick_roots": _quick_roots(),
         })
 
     def _api_browse(self, path: str) -> None:
