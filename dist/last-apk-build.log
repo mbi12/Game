@@ -21,18 +21,18 @@ Chaquopy: Installing for arm64-v8a
 Looking in indexes: https://pypi.org/simple, https://chaquo.com/pypi-13.1
 Collecting pillow
   Downloading pillow-11.0.0-0-cp313-cp313-android_24_arm64_v8a.whl (582 kB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 582.4/582.4 kB 2.6 MB/s  0:00:00
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 582.4/582.4 kB 2.1 MB/s  0:00:00
 Collecting numpy
   Downloading numpy-1.26.2-0-cp313-cp313-android_24_arm64_v8a.whl (5.1 MB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.1/5.1 MB 11.7 MB/s  0:00:00
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.1/5.1 MB 10.5 MB/s  0:00:00
 Collecting chaquopy-freetype>=2.9.1 (from pillow)
   Downloading chaquopy_freetype-2.9.1-2-py3-none-android_21_arm64_v8a.whl (533 kB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 533.8/533.8 kB 123.7 MB/s  0:00:00
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 533.8/533.8 kB 91.6 MB/s  0:00:00
 Collecting chaquopy-libjpeg>=1.5.3 (from pillow)
   Downloading chaquopy_libjpeg-1.5.3-1-py3-none-android_21_arm64_v8a.whl (176 kB)
 Collecting chaquopy-openblas>=0.2.20 (from numpy)
   Downloading chaquopy_openblas-0.2.20-5-py3-none-android_21_arm64_v8a.whl (4.3 MB)
-     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.3/4.3 MB 21.5 MB/s  0:00:00
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.3/4.3 MB 25.6 MB/s  0:00:00
 Collecting chaquopy-libcxx>=11000 (from numpy)
   Downloading chaquopy_libcxx-180000-0-py3-none-android_24_arm64_v8a.whl (413 kB)
 Collecting chaquopy-libgfortran>=4.9 (from chaquopy-openblas>=0.2.20->numpy)
@@ -61,8 +61,8 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :app:generateDebugPythonSourceAssets
 > Task :app:generateDebugPythonBuildAssets
 > Task :app:mergeDebugAssets
-> Task :app:mapDebugSourceSetPaths
 > Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
 > Task :app:compressDebugAssets
 > Task :app:compileDebugNavigationResources
 > Task :app:createDebugCompatibleScreenManifests
@@ -75,13 +75,13 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :app:checkDebugDuplicateClasses
 > Task :app:mergeLibDexDebug
 > Task :app:processDebugResources
-> Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugJavaResource
 > Task :app:generateDebugPythonJniLibs
+> Task :app:desugarDebugFileDependencies
 > Task :app:dexBuilderDebug
+> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugGlobalSynthetics
 > Task :app:mergeProjectDexDebug
-> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs
 > Task :app:mergeExtDexDebug
 > Task :app:validateSigningDebug
@@ -103,6 +103,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 44s
+BUILD SUCCESSFUL in 1m 7s
 45 actionable tasks: 45 executed
 Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.3.1/userguide/configuration_cache_enabling.html
