@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+android {
+    namespace 'com.doppel.cleaner'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.doppel.cleaner"
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName "1.3.0"
+
+        ndk {
+            // Python 3.13 on Chaquopy ships 64-bit ABIs only; all modern phones are arm64.
+            abiFilters "arm64-v8a"
+        }
+
+        python {
+            version "3.13"
+            buildPython "python3.13"
+            pip {
+                install "pillow"
+                install "numpy"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

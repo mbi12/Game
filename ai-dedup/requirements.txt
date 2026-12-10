@@ -1,0 +1,3 @@
+pillow>=10
+# numpy is optional: it makes scanning faster on big collections.
+# The app works fully without it using its built-in pure-Python mode.

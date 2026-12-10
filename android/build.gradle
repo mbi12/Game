@@ -1,0 +1,13 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.1.1'
+    }
+}
+
+plugins {
+    id 'com.chaquo.python' version '17.2.0' apply false
+}
