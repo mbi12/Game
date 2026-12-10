@@ -128,7 +128,8 @@ def review(job: ScanJob, trash: Trash) -> tuple[int, int]:
     for gi, g in enumerate(groups, 1):
         visual = g["kind"] == "visual"
         print()
-        tag = "VISUAL match - these only look alike, review carefully" if visual else g["label"]
+        tag = ("LOOK-ALIKE - similar picture, NOT necessarily a copy, review carefully"
+               if visual else g["label"])
         print(f"[{gi}/{len(groups)}] {len(g['files'])} files - {fmt_bytes(g['reclaimable'])} recoverable - {tag}")
         rec = g["recommended"]
         for fi, f in enumerate(g["files"], 1):
@@ -180,7 +181,10 @@ def main() -> None:
         print("Bye!")
         return
     opts = choose_sensitivity()
-    opts["visual_enabled"] = True
+    look = ask(
+        "Also look for look-alike photos (similar pictures, not just copies)? y/N > "
+    ).strip().lower()
+    opts["visual_enabled"] = look == "y"
 
     print()
     print(f"Scanning {root} ...")

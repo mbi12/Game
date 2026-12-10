@@ -255,7 +255,7 @@ function renderResults() {
 function groupHTML(g) {
   const files = g.files.map((f) => fileHTML(g, f)).join("");
   const note = g.kind === "visual"
-    ? `<span class="g-meta">visual match — review manually</span>`
+    ? `<span class="g-meta">similar picture — NOT necessarily a copy — review carefully</span>`
     : "";
   return `
     <article class="group" data-gid="${esc(g.id)}">

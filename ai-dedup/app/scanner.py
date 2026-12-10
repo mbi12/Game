@@ -349,12 +349,7 @@ def _run_scan_inner(job: ScanJob) -> None:
                         [visual_vecs[i] for i in vis_members])  # type: ignore[misc]
                 else:
                     similarity = 0.0
-                if similarity >= 0.93:
-                    label = "Same look"
-                elif similarity >= 0.88:
-                    label = "Looks alike"
-                else:
-                    label = "Similar look"
+                label = "Look-alike only"
         elif all_text:
             idx_in = [i for i in members if shashes[i] is not None]
             for a in range(len(idx_in)):
