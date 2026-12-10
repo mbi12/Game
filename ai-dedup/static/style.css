@@ -284,3 +284,59 @@ dialog::backdrop { background: rgba(5, 8, 12, .65); backdrop-filter: blur(3px); 
   .toast { max-width: none; }
   .empty { padding: 2.5rem 1rem; }
 }
+
+/* ---- light theme ---- */
+[data-theme="light"] {
+  --bg: #f2f5f9;
+  --bg-soft: #e8edf3;
+  --card: #ffffff;
+  --card-2: #f4f7fa;
+  --border: #d4dce4;
+  --text: #17222e;
+  --muted: #5b6b7c;
+  --shadow: 0 8px 28px rgba(30, 50, 80, .14);
+}
+
+/* ---- tools, settings, preview ---- */
+.tool-tabs { display: flex; flex-wrap: wrap; gap: .45rem; padding: .6rem 1.35rem .2rem; }
+.tool-row { margin-bottom: .35rem; }
+.tool-row input[type="checkbox"] { flex-shrink: 0; width: 18px; height: 18px; }
+.tool-size { color: var(--muted); font-size: .8rem; flex-shrink: 0; }
+.tool-dupe { margin: .15rem 0 .45rem 2.2rem; word-break: break-all; }
+.size-row {
+  display: flex; align-items: center; gap: .7rem; margin-bottom: .45rem;
+  padding: .45rem .6rem; background: var(--bg-soft); border-radius: 9px;
+}
+.size-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.size-bar {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: linear-gradient(90deg, rgba(79, 140, 255, .35), rgba(45, 212, 191, .25));
+  border-radius: 9px; pointer-events: none;
+}
+.size-row { position: relative; overflow: hidden; }
+.size-row > * { position: relative; }
+
+.search-box {
+  min-width: 130px; flex: 0 1 200px;
+  padding: .55rem .8rem; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--bg-soft); color: var(--text);
+}
+.chip-x {
+  border: 0; background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 1rem; padding: 0 .15rem;
+}
+.preview-dlg { width: min(96vw, 900px); }
+.preview-body {
+  padding: .5rem 1.35rem 1rem; display: flex; align-items: center;
+  justify-content: center; min-height: 40vh;
+}
+.preview-body img, .preview-body video {
+  max-width: 100%; max-height: 62vh; border-radius: 12px;
+}
+.preview-body audio { width: 100%; }
+.preview-text {
+  width: 100%; max-height: 62vh; overflow: auto; white-space: pre-wrap;
+  word-break: break-word; font-size: .78rem; background: var(--bg-soft);
+  padding: .8rem; border-radius: 10px;
+}
+#settings-body h4 { margin: 1rem 0 .35rem; }

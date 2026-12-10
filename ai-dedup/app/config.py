@@ -23,11 +23,21 @@ SCAN_DEFAULTS = {
     "visual_enabled": False,   # OFF by default: real duplicates only. Opt in to
                                # also group photos that merely LOOK alike.
     "visual_threshold": 0.88,  # cosine similarity (0-1) for visual look-alikes
+    "video_enabled": True,     # same video saved twice / re-muxed / re-tagged
+    "song_enabled": True,      # same song saved twice / different quality
+    "photo_clutter": False,    # screenshot & burst series cleanup
     "max_files": 200_000,      # safety cap
     "workers": 0,              # 0 = auto (min(8, cpus))
 }
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
+
+VIDEO_EXTS = {
+    ".mp4", ".m4v", ".mov", ".3gp", ".mkv", ".webm", ".avi", ".flv", ".ts",
+    ".wmv", ".mpg", ".mpeg",
+}
+
+AUDIO_EXTS = {".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".wma"}
 
 TEXT_EXTS = {
     ".txt", ".md", ".csv", ".tsv", ".json", ".log", ".xml", ".html", ".htm",
@@ -63,6 +73,60 @@ PROTECTED_TOP = {
 PROTECTED_ANY = {".ai-dedup-trash"}  # Doppel's own trash
 
 
+# ---------------------------------------------------------------------------
+# User settings ("never touch" list, trash auto-cleanup) in ~/.doppel-state.json
+# ---------------------------------------------------------------------------
+
+import json as _json  # noqa: E402
+import os as _os  # noqa: E402
+
+
+def _state_path() -> str:
+    d = _os.environ.get("DOPPEL_STATE_DIR") or _os.path.expanduser("~")
+    return _os.path.join(d, ".doppel-state.json")
+
+
+def load_state() -> dict:
+    try:
+        with open(_state_path(), "r", encoding="utf-8") as f:
+            data = _json.load(f)
+        if isinstance(data, dict):
+            data.setdefault("exclusions", [])
+            data.setdefault("trash_auto_days", 0)
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"exclusions": [], "trash_auto_days": 0}
+
+
+def save_state(state: dict) -> None:
+    state.setdefault("exclusions", [])
+    state.setdefault("trash_auto_days", 0)
+    try:
+        with open(_state_path(), "w", encoding="utf-8") as f:
+            _json.dump(state, f, indent=1)
+    except OSError:
+        pass
+
+
+def _norm(p) -> str:
+    s = _os.path.normpath(str(p)).replace("\\", "/")
+    return s[:-1] if len(s) > 1 and s.endswith("/") else s
+
+
+def is_excluded(path) -> str | None:
+    """User-chosen 'never touch' folders (prefix match, resolved)."""
+    try:
+        target = _norm(_os.path.realpath(str(path)))
+    except OSError:
+        target = _norm(path)
+    for ex in load_state().get("exclusions", []):
+        exn = _norm(_os.path.realpath(str(ex)))
+        if exn and (target == exn or target.startswith(exn.rstrip("/") + "/")):
+            return f"excluded by your never-touch list ({ex})"
+    return None
+
+
 def is_protected(path) -> str | None:
     """Return a human-readable reason if this path must never be deleted,
     or None if it is a normal user file."""
@@ -95,4 +159,4 @@ def is_protected(path) -> str | None:
     if absolute and parts[0].lower() in PROTECTED_TOP:
         return f"protected system folder (/{parts[0]}) — could damage the phone"
 
-    return None
+    return is_excluded(path)

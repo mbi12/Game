@@ -11,8 +11,8 @@ android {
         applicationId "com.doppel.cleaner"
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName "1.2.1"
+        versionCode 3
+        versionName "1.3.0"
 
         ndk {
             // Python 3.13 on Chaquopy ships 64-bit ABIs only; all modern phones are arm64.

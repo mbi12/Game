@@ -104,6 +104,9 @@ async function startScan() {
     text_threshold: Math.max(1, Math.round(Number($("#opt-threshold").value) / 2)),
     visual_enabled: $("#opt-visual").checked,
     visual_threshold: Math.min(0.97, Math.max(0.70, 0.96 - Number($("#opt-threshold").value) * 0.013)),
+    video_enabled: $("#opt-videos").checked,
+    song_enabled: $("#opt-songs").checked,
+    photo_clutter: $("#opt-clutter").checked,
     max_files: 200000,
   };
   try {
@@ -210,6 +213,10 @@ function toggleFile(path, group) {
 
 function visibleGroups() {
   let gs = state.groups.slice();
+  const q = (($("#search-box") && $("#search-box").value) || "").trim().toLowerCase();
+  if (q) {
+    gs = gs.filter((g) => g.files.some((f) => f.path.toLowerCase().includes(q)));
+  }
   if (state.filter !== "all") {
     gs = gs.filter((g) => g.files.every((f) => f.kind === state.filter) ||
       (g.files.some((f) => f.kind === state.filter) && g.kind !== "exact"));
@@ -372,6 +379,7 @@ async function doDelete(mode) {
       `${res.deleted_count} file${res.deleted_count === 1 ? "" : "s"} ${mode === "trash" ? "moved to trash" : "permanently deleted"} · ${fmtBytes(res.freed)} freed`,
       "ok"
     );
+    showSummary(res.deleted_count, res.freed, mode);
   } catch (e) {
     toast(e.message, "err");
   }
@@ -591,4 +599,307 @@ document.addEventListener("DOMContentLoaded", () => {
     state.sort = e.target.value;
     renderResults();
   });
+
+  initExtras();
 });
+
+/* ================= extras: preview, search, safe clean, tools, settings ================= */
+
+let previewFiles = [];
+let previewIdx = 0;
+let toolTab = "big";
+let toolItems = [];
+let toolSel = new Set();
+let exclusions = [];
+
+function mediaURL(path, root) {
+  return `/api/media?root=${encodeURIComponent(root)}&p=${encodeURIComponent(path)}`;
+}
+
+/* ---- theme & text size ---- */
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("doppel-theme", t);
+  const b = $("#btn-theme");
+  if (b) b.textContent = t === "light" ? "\u263E" : "\u2600";
+}
+function applyTextSize(i) {
+  const steps = [13, 15, 17, 20];
+  i = Math.max(0, Math.min(steps.length - 1, i));
+  document.documentElement.style.fontSize = steps[i] + "px";
+  localStorage.setItem("doppel-textsize", String(i));
+}
+
+/* ---- full-screen preview ---- */
+function openPreview(files, idx) {
+  previewFiles = files;
+  previewIdx = idx;
+  renderPreview();
+  const dlg = $("#dlg-preview");
+  if (!dlg.open) dlg.showModal();
+}
+function renderPreview() {
+  const f = previewFiles[previewIdx];
+  if (!f) return;
+  $("#preview-title").textContent = f.rel || f.path;
+  const root = (state.job && state.job.root) || "";
+  const url = mediaURL(f.path, root || "/");
+  const ext = (f.ext || "").toLowerCase();
+  const body = $("#preview-body");
+  if ([".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff"].includes(ext)) {
+    body.innerHTML = `<img src="${url}" alt="">`;
+  } else if ([".mp4", ".m4v", ".mov", ".3gp", ".mkv", ".webm", ".avi"].includes(ext)) {
+    body.innerHTML = `<video controls preload="metadata" src="${url}"></video>`;
+  } else if ([".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".opus"].includes(ext)) {
+    body.innerHTML = `<audio controls src="${url}"></audio>`;
+  } else {
+    body.innerHTML = `<pre class="preview-text">Loading…</pre>`;
+    fetch(url).then((r) => r.text()).then((t) => {
+      body.innerHTML = `<pre class="preview-text">${esc(t.slice(0, 40000))}</pre>`;
+    }).catch(() => {
+      body.innerHTML = `<p class="hint">Cannot preview this file.</p>`;
+    });
+  }
+}
+
+/* ---- safe clean ---- */
+function safeClean() {
+  state.selected.clear();
+  let n = 0;
+  for (const g of state.groups) {
+    if (g.kind !== "exact") continue;
+    for (const f of g.files) {
+      if (f.path !== g.recommended) {
+        state.selected.set(f.path, true);
+        n++;
+      }
+    }
+  }
+  if (!n) {
+    toast("No 100%-identical duplicates to clean in this scan", "err");
+    return;
+  }
+  renderResults();
+  askDelete();
+}
+
+/* ---- cleaning summary ---- */
+function showSummary(count, freed, mode) {
+  const hist = JSON.parse(localStorage.getItem("doppel-history") || "[]");
+  hist.unshift({ t: Date.now(), count, freed, mode });
+  localStorage.setItem("doppel-history", JSON.stringify(hist.slice(0, 10)));
+  const total = hist.reduce((s, h) => s + (h.freed || 0), 0);
+  $("#summary-body").innerHTML = `
+    <p><b>${count}</b> file${count === 1 ? "" : "s"} ${mode === "trash" ? "moved to the recoverable trash" : "permanently deleted"}.</p>
+    <p>Space freed this round: <b>${fmtBytes(freed)}</b>.</p>
+    <p>Space freed in the last ${hist.length} cleanups: <b>${fmtBytes(total)}</b>.</p>
+    ${mode === "trash" ? "<p>Everything is restorable from the Trash.</p>" : ""}`;
+  const dlg = $("#dlg-summary");
+  if (!dlg.open) dlg.showModal();
+}
+
+/* ---- tools ---- */
+function toolRow(item, checked) {
+  return `<label class="browse-row tool-row">
+    <input type="checkbox" data-path="${esc(item.path)}" ${checked ? "checked" : ""}>
+    <span class="name" title="${esc(item.path)}">${esc(item.path)}</span>
+    <span class="tool-size">${fmtBytes(item.size || 0)}</span>
+  </label>`;
+}
+async function renderTool() {
+  const body = $("#tool-body");
+  body.innerHTML = `<p class="hint">Loading…</p>`;
+  toolSel.clear();
+  const root = encodeURIComponent($("#root-path").value.trim() || "/");
+  try {
+    if (toolTab === "big") {
+      const d = await api(`/api/tools/biggest?path=${root}&limit=100`);
+      toolItems = d.items;
+      body.innerHTML = d.items.map((i) => toolRow(i, false)).join("") || "<p class='hint'>Nothing found.</p>";
+    } else if (toolTab === "sizes") {
+      const d = await api(`/api/tools/sizes?path=${root}`);
+      const max = d.items.length ? d.items[0].size : 1;
+      body.innerHTML = d.items.map((i) => `
+        <div class="size-row">
+          <div class="size-bar" style="width:${Math.max(2, Math.round((i.size / max) * 100))}%"></div>
+          <span class="name">${esc(i.folder)}</span><span class="tool-size">${fmtBytes(i.size)}</span>
+        </div>`).join("") || "<p class='hint'>Nothing found.</p>";
+    } else if (toolTab === "old") {
+      const d = await api(`/api/tools/old?path=${root}&days=180`);
+      toolItems = d.items;
+      body.innerHTML = d.items.map((i) => toolRow(i, false)).join("") || "<p class='hint'>No files older than 6 months.</p>";
+    } else if (toolTab === "junk") {
+      const d = await api(`/api/tools/junk?path=${root}`);
+      let html = "";
+      const sec = (title, rows, isDir) => {
+        if (!rows.length) return "";
+        return `<h4>${title}</h4>` + rows.map((p) => toolRow(isDir ? { path: p, size: 0 } : p, false)).join("");
+      };
+      html += sec("Empty folders", d.empty_folders, true);
+      html += sec("Zero-byte files", d.zero_byte);
+      html += sec("Partial downloads (check first — may be active!)", d.partial_downloads);
+      html += sec("Litter (Thumbs.db, .DS_Store…)", d.litter);
+      toolItems = [...d.empty_folders.map((p) => ({ path: p, size: 0 })), ...d.zero_byte, ...d.partial_downloads, ...d.litter];
+      body.innerHTML = html || "<p class='hint'>No junk found. Nice!</p>";
+    } else if (toolTab === "recent") {
+      const d = await api(`/api/tools/recent?path=${root}&days=7`);
+      toolItems = d.items;
+      body.innerHTML = d.items.map((i) => `
+        <div class="tool-row">
+          ${toolRow(i, false)}
+          <p class="hint tool-dupe">already exists at: ${esc(i.existing)}</p>
+        </div>`).join("") || "<p class='hint'>No recent duplicates found. Checked the last 7 days.</p>";
+    }
+    body.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) toolSel.add(cb.dataset.path);
+        else toolSel.delete(cb.dataset.path);
+      });
+    });
+  } catch (e) {
+    body.innerHTML = `<p class="hint">Error: ${esc(e.message)}</p>`;
+  }
+}
+async function toolDelete() {
+  if (!toolSel.size) { toast("Select files first", "err"); return; }
+  const root = $("#root-path").value.trim() || "/";
+  const files = [];
+  const dirs = [];
+  for (const p of toolSel) {
+    if (toolTab === "junk" && toolItems.some((i) => i.path === p && i.size === 0)) dirs.push(p);
+    else files.push(p);
+  }
+  try {
+    let freed = 0, count = 0;
+    if (files.length) {
+      const res = await api("/api/tools/delete", {
+        method: "POST",
+        body: JSON.stringify({ root, paths: files, mode: "trash" }),
+      });
+      for (const r of res.rejected) toast(`Skipped: ${r.reason}`, "err");
+      freed += res.freed;
+      count += res.deleted_count;
+    }
+    if (dirs.length) {
+      const res = await api("/api/tools/rmdir", {
+        method: "POST",
+        body: JSON.stringify({ root, paths: dirs }),
+      });
+      for (const r of res.rejected) toast(`Skipped: ${r.reason}`, "err");
+      count += res.removed_count;
+    }
+    toast(`Done: ${count} item(s) cleaned · ${fmtBytes(freed)} freed`, "ok");
+    showSummary(count, freed, "trash");
+    renderTool();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+/* ---- settings ---- */
+function renderExclusions() {
+  $("#exclusion-list").innerHTML = exclusions.map((p) => `
+    <span class="chip">${esc(p)} <button type="button" class="chip-x" data-path="${esc(p)}">&times;</button></span>
+  `).join("") || "<span class='hint'>No exclusions yet.</span>";
+  $("#exclusion-list").querySelectorAll(".chip-x").forEach((b) => {
+    b.addEventListener("click", () => {
+      exclusions = exclusions.filter((p) => p !== b.dataset.path);
+      renderExclusions();
+    });
+  });
+}
+async function openSettings() {
+  try {
+    const st = await api("/api/state");
+    exclusions = st.exclusions || [];
+    $("#trash-days").value = String(st.trash_auto_days || 0);
+  } catch (e) { /* keep defaults */ }
+  renderExclusions();
+  const note = $("#reminder-note");
+  if (window.DoppelAndroid) {
+    note.textContent = "A monthly notification reminding you to check for duplicates.";
+  } else {
+    note.textContent = "Only available in the Android app (not in browser mode).";
+    $("#reminder-toggle").disabled = true;
+  }
+  const dlg = $("#dlg-settings");
+  if (!dlg.open) dlg.showModal();
+}
+async function saveSettings() {
+  try {
+    await api("/api/state", {
+      method: "POST",
+      body: JSON.stringify({
+        exclusions,
+        trash_auto_days: Number($("#trash-days").value),
+      }),
+    });
+    if (window.DoppelAndroid && window.DoppelAndroid.setReminder) {
+      window.DoppelAndroid.setReminder($("#reminder-toggle").checked ? "1" : "0");
+    }
+    toast("Settings saved", "ok");
+    $("#dlg-settings").close();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+/* ---- wiring ---- */
+function initExtras() {
+  applyTheme(localStorage.getItem("doppel-theme") || "dark");
+  applyTextSize(Number(localStorage.getItem("doppel-textsize") || "1"));
+
+  $("#btn-theme").addEventListener("click", () => {
+    applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+  });
+  $("#btn-textsize").addEventListener("click", () => {
+    const cur = Number(localStorage.getItem("doppel-textsize") || "1");
+    applyTextSize((cur + 1) % 4);
+    toast("Text size changed", "ok");
+  });
+
+  $("#search-box").addEventListener("input", renderResults);
+  $("#btn-safeclean").addEventListener("click", safeClean);
+
+  $("#groups").addEventListener("click", (e) => {
+    const row = e.target.closest(".file .thumb");
+    if (!row) return;
+    const fileEl = row.closest(".file");
+    const g = state.groups.find((x) => x.id === fileEl.dataset.gid);
+    if (!g) return;
+    const idx = g.files.findIndex((f) => f.path === fileEl.dataset.path);
+    if (idx >= 0) openPreview(g.files, idx);
+  });
+  $("#preview-prev").addEventListener("click", () => {
+    if (previewIdx > 0) { previewIdx--; renderPreview(); }
+  });
+  $("#preview-next").addEventListener("click", () => {
+    if (previewIdx < previewFiles.length - 1) { previewIdx++; renderPreview(); }
+  });
+
+  $("#btn-tools").addEventListener("click", () => {
+    const dlg = $("#dlg-tools");
+    if (!dlg.open) dlg.showModal();
+    renderTool();
+  });
+  $$("#tool-tabs .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      $$("#tool-tabs .chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      toolTab = chip.dataset.tab;
+      renderTool();
+    });
+  });
+  $("#tool-delete").addEventListener("click", toolDelete);
+
+  $("#btn-settings").addEventListener("click", openSettings);
+  $("#settings-save").addEventListener("click", saveSettings);
+  $("#exclusion-add").addEventListener("click", () => {
+    const v = $("#exclusion-input").value.trim();
+    if (v && !exclusions.includes(v)) {
+      exclusions.push(v);
+      $("#exclusion-input").value = "";
+      renderExclusions();
+    }
+  });
+}

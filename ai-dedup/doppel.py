@@ -126,10 +126,14 @@ def review(job: ScanJob, trash: Trash) -> tuple[int, int]:
     deleted = 0
     freed = 0
     for gi, g in enumerate(groups, 1):
-        visual = g["kind"] == "visual"
+        careful = not g.get("preselect", True)
         print()
-        tag = ("LOOK-ALIKE - similar picture, NOT necessarily a copy, review carefully"
-               if visual else g["label"])
+        if g["kind"] == "visual":
+            tag = "LOOK-ALIKE - similar picture, NOT necessarily a copy, review carefully"
+        elif careful:
+            tag = f"{g['label']} - review carefully"
+        else:
+            tag = g["label"]
         print(f"[{gi}/{len(groups)}] {len(g['files'])} files - {fmt_bytes(g['reclaimable'])} recoverable - {tag}")
         rec = g["recommended"]
         for fi, f in enumerate(g["files"], 1):
@@ -137,12 +141,12 @@ def review(job: ScanJob, trash: Trash) -> tuple[int, int]:
             dims = f" {f['dims'][0]}x{f['dims'][1]}" if f.get("dims") else ""
             print(f"   {fi}) {f['rel']}  ({fmt_bytes(f['size'])},{dims}){star}")
 
-        if visual:
+        if careful:
             default_hint = "s = skip [default], numbers like 2,3"
         else:
             default_hint = "a = all except the best [default], s = skip, numbers like 2,3"
         ans = ask(f"   Delete what? {default_hint} > ")
-        if ans == "" and not visual:
+        if ans == "" and not careful:
             ans = "a"
         if ans in ("", "s"):
             print("   skipped")

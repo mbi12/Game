@@ -13,6 +13,7 @@ import mimetypes
 import os
 import re
 import threading
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -20,9 +21,10 @@ from urllib.parse import parse_qs, urlparse
 
 from PIL import Image
 
-from .config import APP_NAME, APP_VERSION, is_protected
+from .config import APP_NAME, APP_VERSION, is_protected, load_state, save_state
 from .scanner import ScanJob, run_scan
 from .trash import Trash, TrashError
+from . import tools as tools_mod
 
 JOBS: dict[str, ScanJob] = {}
 _LOCK = threading.Lock()
@@ -174,6 +176,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._api_browse(q.get("path", "/"))
             if p == "/api/thumb":
                 return self._api_thumb(q.get("scan_id", ""), q.get("p", ""))
+            if p == "/api/state":
+                return self._json(load_state())
+            if p == "/api/media":
+                return self._api_media(q)
+            if p == "/api/tools/biggest":
+                return self._json({"items": tools_mod.biggest_files(
+                    q.get("path", "/"), int(q.get("limit", "100")))})
+            if p == "/api/tools/sizes":
+                return self._json({"items": tools_mod.folder_sizes(q.get("path", "/"))})
+            if p == "/api/tools/old":
+                return self._json({"items": tools_mod.old_files(
+                    q.get("path", "/"), int(q.get("days", "180")))})
+            if p == "/api/tools/junk":
+                return self._json(tools_mod.junk_find(q.get("path", "/")))
+            if p == "/api/tools/recent":
+                return self._json({"items": tools_mod.recent_dupes(
+                    q.get("path", "/"), int(q.get("days", "7")))})
 
             m = re.fullmatch(r"/api/scan/([A-Za-z0-9]+)", p)
             if m:
@@ -205,6 +224,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._api_trash_op(self._body(), restore=True)
             if p == "/api/trash/empty":
                 return self._api_trash_op(self._body(), restore=False)
+            if p == "/api/tools/delete":
+                return self._api_tools_delete(self._body())
+            if p == "/api/tools/rmdir":
+                return self._api_tools_rmdir(self._body())
+            if p == "/api/state":
+                return self._api_state_save(self._body())
             raise HTTPError(404, "Not found")
         except HTTPError as e:
             self._err(e.status, e.msg)
@@ -220,6 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             "home": str(Path.home()),
             "platform": _platform(),
             "quick_roots": _quick_roots(),
+            "state": load_state(),
         })
 
     def _api_browse(self, path: str) -> None:
@@ -278,8 +304,11 @@ class Handler(BaseHTTPRequestHandler):
             "min_size": num("min_size", 1, 0, 1 << 40, int),
             "image_threshold": num("image_threshold", 6, 0, 32, int),
             "text_threshold": num("text_threshold", 3, 0, 32, int),
-            "visual_enabled": flag("visual_enabled", True),
+            "visual_enabled": flag("visual_enabled", False),
             "visual_threshold": num("visual_threshold", 0.88, 0.5, 0.995, float),
+            "video_enabled": flag("video_enabled", True),
+            "song_enabled": flag("song_enabled", True),
+            "photo_clutter": flag("photo_clutter", False),
             "max_files": num("max_files", 200_000, 1, 2_000_000, int),
         }
         job = ScanJob(root, opts)
@@ -377,6 +406,7 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError, TrashError) as exc:
                 rejected.append({"path": ap, "reason": str(exc)})
 
+        _write_widget_state(root, last_clean=freed)
         self._json({
             "deleted": deleted,
             "deleted_count": len(deleted),
@@ -401,10 +431,144 @@ class Handler(BaseHTTPRequestHandler):
         except TrashError as exc:
             raise HTTPError(400, str(exc))
 
+    # -- media preview & tools ----------------------------------------------
+
+    def _api_media(self, q: dict) -> None:
+        p = _abs(q.get("p", ""))
+        rid = q.get("scan_id", "")
+        if rid:
+            root = _get_job(rid).root
+        else:
+            root = Path(_abs(q.get("root", "/")))
+        _need(_under_root(p, root), "outside root")
+        _need(not is_protected(p), "protected path")
+        path = Path(p)
+        _need(path.is_file(), "not a file")
+        ctype = mimetypes.guess_type(str(path))[0] or "application/octet-stream"
+        size = path.stat().st_size
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range")
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1):
+                    start = int(m.group(1))
+                    if m.group(2):
+                        end = min(int(m.group(2)), size - 1)
+                else:
+                    start = max(0, size - int(m.group(2)))
+                status = 206
+        end = max(start, end)
+        with open(path, "rb") as f:
+            f.seek(start)
+            data = f.read(end - start + 1)
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Accept-Ranges", "bytes")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _api_tools_delete(self, body: dict) -> None:
+        root = Path(_abs(body.get("root", "")))
+        paths = body.get("paths")
+        mode = body.get("mode", "trash")
+        _need(root.is_dir(), "root must be an existing directory")
+        _need(isinstance(paths, list) and all(isinstance(x, str) for x in paths),
+              "'paths' must be a list of strings")
+        _need(mode in ("trash", "permanent"), "mode must be 'trash' or 'permanent'")
+        deleted: list[dict] = []
+        rejected: list[dict] = []
+        freed = 0
+        trash = Trash(root)
+        for p in paths:
+            ap = _abs(p)
+            reason = is_protected(ap)
+            if reason:
+                rejected.append({"path": p, "reason": reason})
+                continue
+            if not _under_root(ap, root):
+                rejected.append({"path": p, "reason": "outside root"})
+                continue
+            src = Path(ap)
+            if not src.is_file():
+                rejected.append({"path": p, "reason": "no longer exists"})
+                continue
+            try:
+                size = src.stat().st_size
+                if mode == "trash":
+                    entry = trash.move("tools", src)
+                    deleted.append({"path": ap, "size": size, "trashed_to": entry["trash"]})
+                else:
+                    src.unlink()
+                    deleted.append({"path": ap, "size": size, "permanently_deleted": True})
+                freed += size
+            except (OSError, TrashError) as exc:
+                rejected.append({"path": p, "reason": str(exc)})
+        _write_widget_state(root, last_clean=freed)
+        self._json({"deleted": deleted, "deleted_count": len(deleted),
+                    "freed": freed, "rejected": rejected})
+
+    def _api_tools_rmdir(self, body: dict) -> None:
+        root = Path(_abs(body.get("root", "")))
+        paths = body.get("paths")
+        _need(root.is_dir(), "root must be an existing directory")
+        _need(isinstance(paths, list) and all(isinstance(x, str) for x in paths),
+              "'paths' must be a list of strings")
+        removed: list[str] = []
+        rejected: list[dict] = []
+        for p in paths:
+            ap = _abs(p)
+            reason = is_protected(ap)
+            d = Path(ap)
+            if reason:
+                rejected.append({"path": p, "reason": reason})
+            elif not _under_root(ap, root):
+                rejected.append({"path": p, "reason": "outside root"})
+            elif not d.is_dir():
+                rejected.append({"path": p, "reason": "not a folder"})
+            elif any(d.iterdir()):
+                rejected.append({"path": p, "reason": "folder is not empty"})
+            else:
+                try:
+                    d.rmdir()
+                    removed.append(ap)
+                except OSError as exc:
+                    rejected.append({"path": p, "reason": str(exc)})
+        self._json({"removed": removed, "removed_count": len(removed), "rejected": rejected})
+
+    def _api_state_save(self, body: dict) -> None:
+        state = load_state()
+        if "exclusions" in body:
+            ex = body["exclusions"]
+            _need(isinstance(ex, list) and all(isinstance(x, str) for x in ex),
+                  "'exclusions' must be a list of strings")
+            state["exclusions"] = ex
+        if "trash_auto_days" in body:
+            state["trash_auto_days"] = int(body["trash_auto_days"])
+        save_state(state)
+        self._json(state)
+
 
 # ---------------------------------------------------------------------------
 # entry point
 # ---------------------------------------------------------------------------
+
+
+def _write_widget_state(root, last_clean: float = 0.0) -> None:
+    """Best-effort state file for the Android home-screen widget."""
+    try:
+        import shutil as _sh
+        d = os.environ.get("DOPPEL_STATE_DIR") or os.path.expanduser("~")
+        du = _sh.disk_usage(str(root))
+        state = {"free_bytes": du.free, "total_bytes": du.total,
+                 "last_clean": last_clean, "ts": time.time()}
+        with open(os.path.join(d, "doppel-widget.json"), "w", encoding="utf-8") as f:
+            json.dump(state, f)
+    except Exception:
+        pass
 
 def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     httpd = ThreadingHTTPServer((host, port), Handler)

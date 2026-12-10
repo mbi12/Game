@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 import threading
 import time
@@ -13,7 +14,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import detect
-from .config import IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS, is_protected
+from . import media
+from .config import (
+    AUDIO_EXTS, IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS, VIDEO_EXTS,
+    is_protected, load_state,
+)
 
 
 class ScanJob:
@@ -64,6 +69,10 @@ def _classify(ext: str) -> str:
         return "image"
     if ext in TEXT_EXTS:
         return "text"
+    if ext in VIDEO_EXTS:
+        return "video"
+    if ext in AUDIO_EXTS:
+        return "audio"
     return "other"
 
 
@@ -73,6 +82,25 @@ def _should_skip_dir(name: str, include_hidden: bool) -> bool:
     if not include_hidden and name.startswith("."):
         return True
     return False
+
+
+_SCREENSHOT_RE = re.compile(r"screenshot|screen[_-]?shot|screenrecord|screen[_-]?rec", re.I)
+
+
+def _seq_stem(name: str) -> str | None:
+    """'IMG_20260101_120001' -> 'img_20260101_', or None when no numeric tail."""
+    stem = os.path.splitext(name)[0]
+    m = re.match(r"^(.*?)(\d+)$", stem)
+    return m.group(1).lower() if m and m.group(1) else None
+
+
+def _clutter_family(name_a: str, mtime_a: float, name_b: str, mtime_b: float) -> bool:
+    """Same burst sequence (names with a shared stem + numeric tail, close in
+    time) or both screenshots."""
+    sa, sb = _seq_stem(name_a), _seq_stem(name_b)
+    if sa is not None and sa == sb and abs(mtime_a - mtime_b) <= 600:
+        return True
+    return bool(_SCREENSHOT_RE.search(name_a) and _SCREENSHOT_RE.search(name_b))
 
 
 def run_scan(job: ScanJob) -> None:
@@ -89,6 +117,15 @@ def run_scan(job: ScanJob) -> None:
 def _run_scan_inner(job: ScanJob) -> None:
     opts = job.opts
     workers = int(opts["workers"])
+
+    # ---- 0. optional trash auto-cleanup (user setting) ----------------------
+    try:
+        days = int(load_state().get("trash_auto_days", 0) or 0)
+        if days > 0:
+            from . import tools as _tools
+            _tools.purge_old_trash(str(job.root), days)
+    except Exception:
+        pass
 
     # ---- 1. walk -----------------------------------------------------------
     with job._lock:
@@ -161,11 +198,13 @@ def _run_scan_inner(job: ScanJob) -> None:
         job.phase = "analyzing"
     kinds = [_classify(Path(p).suffix.lower()) for p, _, _ in files]
     with job._lock:
-        job.counts["to_analyze"] = sum(1 for k in kinds if k in ("image", "text"))
+        job.counts["to_analyze"] = sum(
+            1 for k in kinds if k in ("image", "text", "video", "audio"))
     phashes: list[int | None] = [None] * n
     shashes: list[int | None] = [None] * n
     dims: list[tuple[int, int] | None] = [None] * n
     visual_vecs: list[object | None] = [None] * n
+    probes: list[dict | None] = [None] * n
 
     def _analyze_one(i: int) -> None:
         path = files[i][0]
@@ -183,6 +222,14 @@ def _run_scan_inner(job: ScanJob) -> None:
                 shashes[i] = detect.simhash_file(path)
                 with job._lock:
                     job.counts["texts"] += 1
+                    job.counts["analyzed"] += 1
+                    job.current = path
+            elif kinds[i] in ("video", "audio"):
+                pr = media.probe(path)
+                probes[i] = pr
+                if pr.get("width") and pr.get("height"):
+                    dims[i] = (int(pr["width"]), int(pr["height"]))
+                with job._lock:
                     job.counts["analyzed"] += 1
                     job.current = path
         except Exception as exc:
@@ -224,6 +271,79 @@ def _run_scan_inner(job: ScanJob) -> None:
             ia, ib = txt_idx[a], txt_idx[b]
             if detect.hamming(local[a], local[b]) <= int(opts["text_threshold"]):
                 relations.append((ia, ib))
+
+    # 4c2. same video / same song: container probing + sampled body comparison
+    media_ev: dict[tuple[int, int], str] = {}
+    for want in ("video", "audio"):
+        if want == "video" and not opts.get("video_enabled", True):
+            continue
+        if want == "audio" and not opts.get("song_enabled", True):
+            continue
+        midx = [i for i in range(n) if kinds[i] == want]
+        if len(midx) < 2:
+            continue
+        midx.sort(key=lambda i: files[i][1])
+        checked = 0
+        for a in range(len(midx)):
+            ia = midx[a]
+            pa, sa, _ = files[ia]
+            pra = probes[ia] or {}
+            da = pra.get("duration")
+            for b in range(a + 1, len(midx)):
+                ib = midx[b]
+                pb, sb, _ = files[ib]
+                if sb > sa * 2.5:
+                    break
+                ratio = sa / sb if sb else 0
+                if ratio < 0.4:
+                    continue
+                prb = probes[ib] or {}
+                db = prb.get("duration")
+                dur_close = (da is None or db is None
+                             or abs(float(da) - float(db)) <= max(1.0, 0.02 * max(float(da), float(db))))
+                if not dur_close:
+                    continue
+                key = (ia, ib) if ia < ib else (ib, ia)
+                if checked < 5000:
+                    checked += 1
+                    if media.same_media(pa, pb):
+                        relations.append(key)
+                        media_ev[key] = "body"
+                        continue
+                if want == "video" and da and db and dims[ia] and dims[ia] == dims[ib] \
+                        and 0.5 <= ratio <= 2.0:
+                    relations.append(key)
+                    media_ev[key] = "heuristic"
+                elif want == "audio":
+                    ta = (str(pra.get("title", "")).strip().lower(),
+                          str(pra.get("artist", "")).strip().lower())
+                    tb = (str(prb.get("title", "")).strip().lower(),
+                          str(prb.get("artist", "")).strip().lower())
+                    if ta[0] and ta == tb:
+                        relations.append(key)
+                        media_ev[key] = "tags"
+
+    # 4c3. screenshot & burst cleanup (opt-in): same folder, near frames
+    clutter_pairs: set[tuple[int, int]] = set()
+    if opts.get("photo_clutter", False):
+        imgs = [i for i in range(n) if phashes[i] is not None]
+        thr_c = int(opts["image_threshold"]) + 2
+        for a in range(len(imgs)):
+            ia = imgs[a]
+            for b in range(a + 1, len(imgs)):
+                ib = imgs[b]
+                if abs(files[ia][2] - files[ib][2]) > 600:
+                    continue
+                if detect.hamming(phashes[ia], phashes[ib]) > thr_c:  # type: ignore[arg-type]
+                    continue
+                if os.path.dirname(files[ia][0]) != os.path.dirname(files[ib][0]):
+                    continue
+                if _clutter_family(
+                        os.path.basename(files[ia][0]), files[ia][2],
+                        os.path.basename(files[ib][0]), files[ib][2]):
+                    key = (ia, ib) if ia < ib else (ib, ia)
+                    relations.append(key)
+                    clutter_pairs.add(key)
 
     dsu = detect.DSU(n)
     for a, b in relations:
@@ -335,11 +455,29 @@ def _run_scan_inner(job: ScanJob) -> None:
         hashes = {m["hash"] for m in metas}
         all_images = all(m["kind"] == "image" for m in metas)
         all_text = all(m["kind"] == "text" for m in metas)
+        all_video = all(m["kind"] == "video" for m in metas)
+        all_audio = all(m["kind"] == "audio" for m in metas)
 
         worst = 0
         similarity = None
         if len(hashes) == 1:
             kind, label = "exact", "Identical"
+        elif all_video:
+            kind = "near-video"
+            evs = {media_ev[tuple(sorted((i, j)))] for i in members for j in members
+                   if i < j and tuple(sorted((i, j))) in media_ev}
+            label = ("Same video (only metadata differs)" if evs == {"body"}
+                     else "Same video? (check carefully)")
+        elif all_audio:
+            kind = "near-audio"
+            evs = {media_ev[tuple(sorted((i, j)))] for i in members for j in members
+                   if i < j and tuple(sorted((i, j))) in media_ev}
+            if evs == {"body"}:
+                label = "Same song (only metadata differs)"
+            elif evs == {"tags"}:
+                label = "Same song (different quality)"
+            else:
+                label = "Same song? (check carefully)"
         elif all_images:
             idx_in = [i for i in members if phashes[i] is not None]
             for a in range(len(idx_in)):
@@ -348,6 +486,9 @@ def _run_scan_inner(job: ScanJob) -> None:
             if worst <= int(opts["image_threshold"]):
                 kind = "near-image"
                 label = "Nearly identical" if worst <= 3 else ("Very similar" if worst <= 8 else "Similar")
+                if any(tuple(sorted((i, j))) in clutter_pairs
+                       for i in members for j in members if i < j):
+                    label = "Screenshot/burst series"
             else:
                 kind = "visual"
                 vis_members = [i for i in members if visual_vecs[i] is not None]
@@ -367,12 +508,17 @@ def _run_scan_inner(job: ScanJob) -> None:
         else:
             kind, label = "mixed", "Related"
 
-        # recommend which copy to keep: best resolution/size, then oldest
+        # recommend which copy to keep: best resolution, longest duration
+        # (videos/songs), then biggest file, then oldest
+        probe_by_path = {files[i][0]: (probes[i] or {}) for i in members}
+
         def keep_key(m: dict):
+            pr = probe_by_path.get(m["path"], {})
             px = 0
             if m["dims"]:
                 px = m["dims"][0] * m["dims"][1]
-            return (-px, -m["size"], m["mtime"])
+            dur = float(pr.get("duration") or 0)
+            return (-px, -dur, -m["size"], m["mtime"])
 
         recommended = min(metas, key=keep_key)
         total = sum(m["size"] for m in metas)
@@ -388,7 +534,7 @@ def _run_scan_inner(job: ScanJob) -> None:
             "reclaimable": reclaimable,
             "total_size": total,
             "recommended": recommended["path"],
-            "preselect": kind != "visual",   # look-alikes need manual review
+            "preselect": kind in ("exact", "near-image", "near-text"),
             "files": metas,
         })
 
