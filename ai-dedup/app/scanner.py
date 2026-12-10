@@ -8,8 +8,11 @@ import threading
 import time
 import traceback
 import uuid
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
 
 from . import detect
 from .config import IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS
@@ -147,21 +150,23 @@ def _run_scan_inner(job: ScanJob) -> None:
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(_hash_one, enumerate(files)))
 
-    # ---- 3. perceptual / text analysis ------------------------------------
+    # ---- 3. perceptual / visual / text analysis ----------------------------
     with job._lock:
         job.phase = "analyzing"
-    kinds = [ _classify(Path(p).suffix.lower()) for p, _, _ in files ]
+    kinds = [_classify(Path(p).suffix.lower()) for p, _, _ in files]
     phashes: list[int | None] = [None] * n
     shashes: list[int | None] = [None] * n
     dims: list[tuple[int, int] | None] = [None] * n
+    visual_vecs: list[np.ndarray | None] = [None] * n
 
     def _analyze_one(i: int) -> None:
         path = files[i][0]
         try:
             if kinds[i] == "image":
-                ph, d = detect.phash_file(path)
+                ph, d, vec = detect.image_features_file(path)
                 phashes[i] = ph
                 dims[i] = d
+                visual_vecs[i] = vec
                 with job._lock:
                     job.counts["images"] += 1
             elif kinds[i] == "text":
@@ -208,7 +213,100 @@ def _run_scan_inner(job: ScanJob) -> None:
             if detect.hamming(local[a], local[b]) <= int(opts["text_threshold"]):
                 relations.append((ia, ib))
 
-    clusters = detect.cluster(n, relations)
+    dsu = detect.DSU(n)
+    for a, b in relations:
+        dsu.union(a, b)
+
+    # 4d. visually similar images (content-based descriptors)
+    visual_scores: dict[tuple[int, int], float] = {}
+    if opts.get("visual_enabled", True):
+        vis_idx = [i for i in range(n) if kinds[i] == "image" and visual_vecs[i] is not None]
+        if len(vis_idx) >= 2:
+            thr = float(opts.get("visual_threshold", 0.86))
+            loose = max(0.5, thr - 0.12)
+            X = np.stack([visual_vecs[i] for i in vis_idx]).astype(np.float32)
+
+            cand: list[tuple[float, int, int]] = []   # (base score, global i, global j)
+            chunk = 512
+            for s0 in range(0, len(vis_idx), chunk):
+                sims = X[s0:s0 + chunk] @ X.T
+                ii, jj = np.where(sims >= loose)
+                for a, b in zip(ii.tolist(), jj.tolist()):
+                    la, lb = s0 + a, b
+                    if la < lb:
+                        cand.append((float(sims[a, b]), vis_idx[la], vis_idx[lb]))
+            cand.sort(key=lambda t: -t[0])
+            cand = cand[:200_000]
+
+            # ORB verification for pairs that just miss the threshold: strong
+            # local-feature agreement (same object/scene under crop/rotation)
+            # can push them over the line. Deliberately strict to avoid false
+            # matches on repetitive structures.
+            des_cache: dict[int, object] = {}
+            verified = list(cand)
+            band_lo = thr - 0.10
+            marginal = [k for k, (s, _, _) in enumerate(verified) if band_lo <= s < thr]
+            if len(marginal) <= 3000:
+
+                def _des(gi: int):
+                    if gi not in des_cache:
+                        des_cache[gi] = detect.orb_descriptors(files[gi][0])
+                    return des_cache[gi]
+
+                for k in marginal[:3000]:
+                    s, gi, gj = verified[k]
+                    bonus = detect.orb_match_bonus(_des(gi), _des(gj))
+                    if bonus:
+                        verified[k] = (s + bonus, gi, gj)
+
+            floor = max(0.5, thr - 0.08)
+            for s, gi, gj in verified:
+                if s >= floor:
+                    key = (gi, gj) if gi < gj else (gj, gi)
+                    if key not in visual_scores or visual_scores[key] < s:
+                        visual_scores[key] = s
+
+            # average-linkage merge with a similarity floor: two clusters join
+            # only when no cross pair is clearly unrelated (below floor) and
+            # the average cross similarity reaches the threshold. Keeps
+            # look-alike groups coherent without chain-merging drift.
+            vis_set = set(vis_idx)
+            comps: dict[int, set[int]] = defaultdict(set)
+            for i in range(n):
+                comps[dsu.find(i)].add(i)
+            for (gi, gj), s in sorted(visual_scores.items(), key=lambda kv: -kv[1]):
+                ri, rj = dsu.find(gi), dsu.find(gj)
+                if ri == rj:
+                    continue
+                a_set, b_set = comps.get(ri), comps.get(rj)
+                if not a_set or not b_set:
+                    continue
+                cross: list[float] = []
+                ok = True
+                for a in a_set:
+                    if a not in vis_set:
+                        continue
+                    for b in b_set:
+                        if b not in vis_set:
+                            continue
+                        key = (a, b) if a < b else (b, a)
+                        sc = visual_scores.get(key)
+                        if sc is None:
+                            ok = False
+                            break
+                        cross.append(sc)
+                    if not ok:
+                        break
+                if ok and cross and sum(cross) / len(cross) >= thr:
+                    dsu.union(ri, rj)
+                    merged = comps.pop(ri, set()) | comps.pop(rj, set())
+                    comps[dsu.find(ri)] = merged
+
+    # collect final clusters
+    final: dict[int, list[int]] = defaultdict(list)
+    for i in range(n):
+        final[dsu.find(i)].append(i)
+    clusters = [c for c in final.values() if len(c) > 1]
 
     # ---- 5. build group records ------------------------------------------
     groups: list[dict] = []
@@ -232,34 +330,40 @@ def _run_scan_inner(job: ScanJob) -> None:
         all_text = all(m["kind"] == "text" for m in metas)
 
         worst = 0
-        if len(hashes) > 1 and all_images:
+        similarity = None
+        if len(hashes) == 1:
+            kind, label = "exact", "Identical"
+        elif all_images:
             idx_in = [i for i in members if phashes[i] is not None]
             for a in range(len(idx_in)):
                 for b in range(a + 1, len(idx_in)):
                     worst = max(worst, detect.hamming(phashes[idx_in[a]], phashes[idx_in[b]]))  # type: ignore[index]
-            kind = "near-image"
-        elif len(hashes) > 1 and all_text:
+            if worst <= int(opts["image_threshold"]):
+                kind = "near-image"
+                label = "Nearly identical" if worst <= 3 else ("Very similar" if worst <= 8 else "Similar")
+            else:
+                kind = "visual"
+                vis_members = [i for i in members if visual_vecs[i] is not None]
+                if len(vis_members) >= 2:
+                    sub = np.stack([visual_vecs[i] for i in vis_members])  # type: ignore[misc]
+                    similarity = float((sub @ sub.T).min())
+                else:
+                    similarity = 0.0
+                if similarity >= 0.93:
+                    label = "Same look"
+                elif similarity >= 0.88:
+                    label = "Looks alike"
+                else:
+                    label = "Similar look"
+        elif all_text:
             idx_in = [i for i in members if shashes[i] is not None]
             for a in range(len(idx_in)):
                 for b in range(a + 1, len(idx_in)):
                     worst = max(worst, detect.hamming(shashes[idx_in[a]], shashes[idx_in[b]]))  # type: ignore[index]
             kind = "near-text"
-        elif len(hashes) > 1:
-            kind = "mixed"
+            label = "Nearly identical" if worst <= 3 else ("Very similar" if worst <= 8 else "Similar")
         else:
-            kind = "exact"
-
-        if kind == "exact":
-            label = "Identical"
-        elif kind in ("near-image", "near-text"):
-            if worst <= 3:
-                label = "Nearly identical"
-            elif worst <= 8:
-                label = "Very similar"
-            else:
-                label = "Similar"
-        else:
-            label = "Related"
+            kind, label = "mixed", "Related"
 
         # recommend which copy to keep: best resolution/size, then oldest
         def keep_key(m: dict):
@@ -278,9 +382,11 @@ def _run_scan_inner(job: ScanJob) -> None:
             "kind": kind,
             "label": label,
             "distance": worst,
+            "similarity": similarity,
             "reclaimable": reclaimable,
             "total_size": total,
             "recommended": recommended["path"],
+            "preselect": kind != "visual",   # look-alikes need manual review
             "files": metas,
         })
 

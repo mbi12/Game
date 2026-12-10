@@ -38,6 +38,8 @@ class ScanRequest(BaseModel):
     min_size: int = Field(default=1, ge=0)
     image_threshold: int = Field(default=6, ge=0, le=32)
     text_threshold: int = Field(default=3, ge=0, le=32)
+    visual_enabled: bool = True
+    visual_threshold: float = Field(default=0.88, ge=0.5, le=0.995)
     max_files: int = Field(default=200_000, ge=1, le=2_000_000)
 
 

@@ -84,6 +84,8 @@ async function startScan() {
     min_size: Number($("#opt-minsize").value),
     image_threshold: Number($("#opt-threshold").value),
     text_threshold: Math.max(1, Math.round(Number($("#opt-threshold").value) / 2)),
+    visual_enabled: $("#opt-visual").checked,
+    visual_threshold: Math.min(0.97, Math.max(0.70, 0.96 - Number($("#opt-threshold").value) * 0.013)),
     max_files: 200000,
   };
   try {
@@ -160,6 +162,7 @@ function renderProgress(job) {
 function initSelection() {
   state.selected.clear();
   for (const g of state.groups) {
+    if (g.preselect === false) continue;   // visual look-alikes: manual review
     for (const f of g.files) {
       if (f.path !== g.recommended) state.selected.set(f.path, true);
     }
@@ -229,11 +232,15 @@ function renderResults() {
 
 function groupHTML(g) {
   const files = g.files.map((f) => fileHTML(g, f)).join("");
+  const note = g.kind === "visual"
+    ? `<span class="g-meta">visual match — review manually</span>`
+    : "";
   return `
     <article class="group" data-gid="${esc(g.id)}">
       <div class="g-head">
         <span class="badge ${esc(g.kind)}">${esc(g.label)}</span>
         <span class="g-meta">${g.files.length} copies · ${fmtBytes(g.total_size)} total</span>
+        ${note}
         <span class="g-save">free ${fmtBytes(g.reclaimable)}</span>
       </div>
       <div class="g-files">${files}</div>

@@ -138,8 +138,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 .badge.exact      { background: rgba(52, 211, 153, .15); color: var(--ok); }
 .badge.near-image { background: rgba(79, 140, 255, .15); color: var(--accent); }
+.badge.visual     { background: rgba(167, 139, 250, .17); color: #a78bfa; }
 .badge.near-text  { background: rgba(251, 191, 36, .14); color: var(--warn); }
 .badge.mixed      { background: rgba(139, 152, 169, .18); color: var(--muted); }
+.sub { color: var(--muted); font-weight: 400; }
 .g-meta { color: var(--muted); font-size: .84rem; }
 .g-save { margin-left: auto; font-weight: 700; color: var(--accent-2); font-size: .95rem; }
 

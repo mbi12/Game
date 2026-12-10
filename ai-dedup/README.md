@@ -19,6 +19,10 @@ server.
 - **Exact duplicates** — SHA-256 content hashing (any file type).
 - **AI near-duplicate images** — DCT perceptual hashing (pHash) finds resized,
   cropped, re-encoded, blurred or exposure-adjusted copies of the same photo.
+- **AI visual look-alikes** — content-based image descriptors (colour layout,
+  HSV statistics, gradient orientation, texture) identify images that *look
+  alike* — the same scene or subject, even when they are different photos —
+  with optional ORB local-feature verification for crops/rotations.
 - **AI near-duplicate text** — SimHash over token shingles finds near-identical
   documents and source files, even with small edits.
 - **Root browsing** — browse the server's filesystem starting at `/` and pick
@@ -58,9 +62,12 @@ python run.py --root demo
 
 1. Enter a root folder (or click **Browse…** and navigate from `/`).
 2. Pick the AI sensitivity: *strict* flags only near-identical files, *loose*
-   also groups more loosely related ones.
+   also groups more loosely related ones. Toggle *Find visually similar
+   images* on to group photos that look alike (same scene/subject), or off to
+   limit results to true duplicates.
 3. **Scan for duplicates** and watch the progress.
 4. Review each group — ★ marks the suggested keeper. Toggle KEEP/DELETE.
+   Visual look-alike groups never pre-select anything: you decide.
 5. **Delete selected** → *Move to trash* (safe) or *Delete permanently*.
 6. Open **Trash** any time to restore files or empty it permanently.
 
@@ -70,10 +77,15 @@ python run.py --root demo
 |---|---|---|
 | Exact | SHA-256 chunked hashing | byte-identical files |
 | Images | 64-bit pHash (32×32 DCT), Hamming distance ≤ threshold | resized, cropped, re-compressed, filtered copies |
+| Visual | colour-layout / HSV / gradient / texture descriptors, cosine similarity + ORB verification, average-linkage clustering with a similarity floor | different photos that look alike: same scene, subject or style |
 | Text | 64-bit SimHash (3-token shingles), Hamming distance ≤ threshold | documents with small edits, reformats |
 
 Candidates are found via LSH banding and clustered with union-find, so large
 collections stay fast (tens of thousands of files are fine).
+
+**Visual groups are suggestions, not proven duplicates** — they are marked
+*review manually* and nothing in them is pre-selected for deletion. True
+duplicate groups (exact / near-duplicate) do pre-select the redundant copies.
 
 ## API sketch
 

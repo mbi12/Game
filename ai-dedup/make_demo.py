@@ -38,6 +38,40 @@ def draw_photo(seed: int, size=(1280, 960)) -> Image.Image:
     return img
 
 
+def draw_beach(seed: int, size=(1280, 960)) -> Image.Image:
+    """A beach scene with fixed palette/layout but seeded variation — two
+    calls look like 'the same kind of photo' without sharing any pixels."""
+    rng = random.Random(seed)
+    w, h = size
+    img = Image.new("RGB", size)
+    draw = ImageDraw.Draw(img)
+    horizon = int(h * 0.55)
+    for y in range(horizon):
+        t = y / horizon
+        draw.line([(0, y), (w, y)],
+                  fill=(int(250 - 60 * t), int(150 - 35 * t), int(110 - 25 * t)))
+    sun_x = int(w * 0.62)
+    draw.ellipse([sun_x, horizon * 0.35, sun_x + 150, horizon * 0.35 + 150],
+                 fill=(255, 232, 185))
+    for y in range(horizon, h):
+        t = (y - horizon) / (h - horizon)
+        draw.line([(0, y), (w, y)],
+                  fill=(int(22 + 22 * t), int(68 + 55 * t), int(125 + 65 * t)))
+    for _ in range(36):
+        x, y = rng.randint(0, w), rng.randint(horizon + 25, h - 45)
+        draw.line([(x, y), (x + rng.randint(45, 170), y)],
+                  fill=(205, 225, 255), width=2)
+    for _ in range(rng.randint(2, 4)):
+        x, y = rng.randint(0, w - 220), rng.randint(25, horizon - 95)
+        draw.ellipse([x, y, x + rng.randint(150, 290), y + 58],
+                     fill=(252, 198, 168))
+    for _ in range(rng.randint(3, 6)):
+        x = rng.randint(0, w - 130)
+        s = rng.randint(70, 150)
+        draw.ellipse([x, h - s // 2, x + s, h + s // 2], fill=(58, 44, 52))
+    return img
+
+
 def save(img: Image.Image, path: Path, quality: int = 95) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix.lower() in (".jpg", ".jpeg"):
@@ -77,6 +111,21 @@ def main() -> None:
     save(abstract, photos / "abstract.png")                                          # different scene
     save(abstract, photos / "abstract-converted.jpg", quality=90)                    # near (png->jpg)
 
+    # rotated + cropped photo: breaks pHash, caught by the visual engine
+    rot = sunset.rotate(14, expand=True, resample=Image.Resampling.BICUBIC)
+    w2, h2 = rot.size
+    save(rot.crop((int(w2 * .12), int(h2 * .12), int(w2 * .88), int(h2 * .88))),
+         photos / "sunset-angled.jpg")
+
+    # ---- visually similar family: same look, different drawings ------------
+    save(draw_beach(11), photos / "beach-1.jpg")
+    save(draw_beach(12), photos / "beach-2.jpg")
+    b1 = draw_beach(11)
+    b1r = b1.rotate(9, expand=True, resample=Image.Resampling.BICUBIC)
+    w3, h3 = b1r.size
+    save(b1r.crop((int(w3 * .1), int(h3 * .1), int(w3 * .9), int(h3 * .9))),
+         photos / "beach-1-angled.jpg")
+
     # ---- docs: exact + near text duplicates --------------------------------
     report = (
         "Quarterly report\n\n"
@@ -102,7 +151,8 @@ def main() -> None:
     shutil.copy(misc / "archive.bin", misc / "archive - copy.bin")                   # exact
 
     print(f"Demo data written to {target.resolve()}")
-    print("  photos: 1 exact pair + 5 near-duplicate images, 2 more image families")
+    print("  photos: 1 exact pair + 6 near-duplicate sunset images, 2 more image families")
+    print("          + beach look-alike family (visual AI) incl. a rotated variant")
     print("  docs:   3 identical reports + 1 near-text variant, 1 exact notes pair")
     print("  misc:   1 exact binary pair")
 

@@ -20,6 +20,8 @@ SCAN_DEFAULTS = {
     "min_size": 1,             # bytes; smaller files are ignored
     "image_threshold": 6,      # max Hamming distance (0-63) for near-duplicate images
     "text_threshold": 3,       # max Hamming distance for near-duplicate text
+    "visual_enabled": True,    # group images that LOOK alike (visual AI)
+    "visual_threshold": 0.88,  # cosine similarity (0-1) for visual look-alikes
     "max_files": 200_000,      # safety cap
     "workers": 0,              # 0 = auto (min(8, cpus))
 }

@@ -2,3 +2,5 @@ fastapi>=0.110
 uvicorn>=0.29
 pillow>=10.0
 numpy>=1.26
+# optional but recommended: ORB local-feature verification for visual matching
+opencv-python-headless>=4.9

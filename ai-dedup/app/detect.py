@@ -139,7 +139,7 @@ def candidate_pairs(hashes: list[int], num_bands: int = 8) -> set[tuple[int, int
     return out
 
 
-class _DSU:
+class DSU:
     def __init__(self, n: int) -> None:
         self._p = list(range(n))
 
@@ -157,10 +157,150 @@ class _DSU:
 
 def cluster(n: int, relations) -> list[list[int]]:
     """Group indices 0..n-1 into connected components (size >= 2)."""
-    dsu = _DSU(n)
+    dsu = DSU(n)
     for a, b in relations:
         dsu.union(a, b)
     groups: dict[int, list[int]] = {}
     for i in range(n):
         groups.setdefault(dsu.find(i), []).append(i)
     return [g for g in groups.values() if len(g) > 1]
+
+
+# ---------------------------------------------------------------------------
+# Visual (content-based) image features
+# ---------------------------------------------------------------------------
+# A compact global descriptor built from what an image LOOKS like:
+#   * 4x4 colour-layout grid   -> composition / where colours sit
+#   * HSV statistics           -> overall colour identity
+#   * gradient orientation     -> coarse structure / edges
+#   * neighbour-count texture  -> fine texture
+# Blocks are separately normalized and weighted, the result is one
+# L2-normalized vector: similarity = plain cosine.
+
+def _rgb_to_hsv_np(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    mx = arr.max(axis=2)
+    mn = arr.min(axis=2)
+    d = mx - mn
+    s = np.where(mx > 1e-6, d / np.maximum(mx, 1e-6), 0.0)
+    hue = (np.arctan2(np.sqrt(3.0) * (g - b), 2.0 * r - g - b) / (2.0 * np.pi)) % 1.0
+    return hue.astype(np.float32), s.astype(np.float32), mx.astype(np.float32)
+
+
+def visual_features(img: Image.Image, size: int = 64) -> np.ndarray:
+    """Return a unit-norm visual descriptor for a PIL image."""
+    rgb = img.convert("RGB").resize((size, size), Image.Resampling.LANCZOS)
+    arr = np.asarray(rgb, dtype=np.float32) / 255.0
+
+    # 1) colour layout: 4x4 grid of mean RGB
+    grid = arr.reshape(4, size // 4, 4, size // 4, 3).mean(axis=(1, 3)).reshape(-1)
+
+    # 2) HSV histograms
+    h, s, v = _rgb_to_hsv_np(arr)
+    hsv = np.concatenate([
+        np.histogram(h, bins=24, range=(0.0, 1.0))[0].astype(np.float32),
+        np.histogram(s, bins=8, range=(0.0, 1.0))[0].astype(np.float32),
+        np.histogram(v, bins=8, range=(0.0, 1.0))[0].astype(np.float32),
+    ])
+
+    # 3) gradient-orientation histogram (structure)
+    gray = arr.mean(axis=2)
+    gx = np.empty_like(gray)
+    gy = np.empty_like(gray)
+    gx[:, 1:-1] = (gray[:, 2:] - gray[:, :-2]) * 0.5
+    gx[:, 0] = gray[:, 1] - gray[:, 0]
+    gx[:, -1] = gray[:, -1] - gray[:, -2]
+    gy[1:-1, :] = (gray[2:, :] - gray[:-2, :]) * 0.5
+    gy[0, :] = gray[1, :] - gray[0, :]
+    gy[-1, :] = gray[-1, :] - gray[-2, :]
+    mag = np.sqrt(gx * gx + gy * gy)
+    ang = (np.arctan2(gy, gx) + np.pi) / (2.0 * np.pi)
+    ob = np.clip((ang * 12).astype(np.int32), 0, 11)
+    grad = np.bincount(ob.ravel(), weights=mag.ravel(), minlength=12).astype(np.float32)
+
+    # 4) coarse texture: count of neighbours darker than the centre
+    g32 = gray[::2, ::2]
+    c = g32[1:-1, 1:-1]
+    count = np.zeros(c.shape, dtype=np.int32)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            if dy == 0 and dx == 0:
+                continue
+            count += (g32[1 + dy:g32.shape[0] - 1 + dy, 1 + dx:g32.shape[1] - 1 + dx] >= c)
+    lbp = np.bincount(count.ravel(), minlength=9).astype(np.float32)
+
+    blocks = []
+    for vec, w in ((grid, 2.2), (hsv, 1.6), (grad, 1.0), (lbp, 0.8)):
+        nrm = float(np.linalg.norm(vec))
+        blocks.append(vec / nrm * w if nrm > 0 else vec * w)
+    feat = np.concatenate(blocks)
+    nrm = float(np.linalg.norm(feat))
+    return (feat / nrm if nrm > 0 else feat).astype(np.float32)
+
+
+def image_features_file(path: str | Path) -> tuple[int, tuple[int, int], np.ndarray]:
+    """(phash, (w, h), visual descriptor) with a single image open."""
+    with Image.open(path) as img:
+        return phash_image(img), img.size, visual_features(img)
+
+
+# ---------------------------------------------------------------------------
+# ORB local-feature verification (optional, needs OpenCV)
+# ---------------------------------------------------------------------------
+
+_ORB = None
+
+
+def _cv2():
+    try:
+        import cv2  # noqa: PLC0415
+        return cv2
+    except ImportError:
+        return None
+
+
+def orb_descriptors(path: str | Path):
+    """ORB descriptors for an image, or None when unavailable."""
+    global _ORB
+    cv2 = _cv2()
+    if cv2 is None:
+        return None
+    try:
+        data = np.fromfile(str(path), dtype=np.uint8)
+        img = cv2.imdecode(data, cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return None
+        h, w = img.shape[:2]
+        scale = 720.0 / max(h, w)
+        if scale < 1.0:
+            img = cv2.resize(img, (int(w * scale), int(h * scale)))
+        if _ORB is None:
+            _ORB = cv2.ORB_create(nfeatures=400)
+        _kp, des = _ORB.detectAndCompute(img, None)
+        return des
+    except Exception:
+        return None
+
+
+def orb_match_bonus(des_a, des_b) -> float:
+    """Similarity bonus when two images show STRONG local-feature agreement
+    (same object/scene texture even under crop, rotation or scaling). Kept
+    deliberately strict — repetitive structures produce spurious matches."""
+    cv2 = _cv2()
+    if cv2 is None or des_a is None or des_b is None:
+        return 0.0
+    if len(des_a) < 60 or len(des_b) < 60:
+        return 0.0
+    try:
+        bf = cv2.BFMatcher(cv2.NORM_HAMMING)
+        matches = bf.knnMatch(des_a, des_b, k=2)
+    except Exception:
+        return 0.0
+    good = 0
+    for pair in matches:
+        if len(pair) == 2 and pair[0].distance < 0.75 * pair[1].distance:
+            good += 1
+    ratio = good / min(len(des_a), len(des_b))
+    if good >= 85 and ratio >= 0.30:
+        return 0.15
+    return 0.0
