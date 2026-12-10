@@ -1,11 +1,54 @@
 # Doppel on Android
 
-Doppel is a local app with real access to your files, and Android only allows
-that through one of the setups below. Pick whichever fits you.
+Doppel is a local app with real access to your files. You can now use it three
+ways on Android — pick whichever fits you. The easiest is the installable app.
 
 ---
 
-## Option A — run it ON your phone (Termux) — full features
+## Option A — install the app (easiest — no browser at all)
+
+A real Android app: download, install, tap the icon. No Termux, no Chrome,
+no typing commands.
+
+**Step 1 — on your phone, open this link and download the file:**
+
+```
+https://github.com/mbi12/Game/raw/arena/825bca5c-game/dist/Doppel-Android-v1.0.0.apk
+```
+
+**Step 2 — tap the downloaded file to install it.**
+If Android says installation is not allowed, tap **Settings** on that message
+and allow your browser (or Files) to **Install unknown apps**, then tap
+Install. (This appears for any app installed outside the Play Store.)
+
+**Step 3 — open "Doppel" and allow the permission it asks for.**
+It asks for **All files access** (Files and media) — that is what lets it see
+your photos and documents. Without it, it cannot scan anything.
+
+**Step 4 — tap a scan target (for example "Camera photos") and press Scan.**
+
+That's it — it behaves like any normal app. If the home screen ever appears
+blank, close the app and open it again (it takes a second to start up).
+
+---
+
+## Option B — Termux terminal mode (no browser)
+
+If you already have Doppel inside Termux, you can use the guided menus
+instead of the browser:
+
+```sh
+python doppel.py
+```
+
+It asks what to scan and how strict to be, shows progress, then walks you
+group by group: press **a** to remove the duplicates (it keeps the best copy),
+**s** to skip, or type numbers like `2,3` to pick specific files. Deleted
+files still go to the recoverable trash.
+
+---
+
+## Option C — run it ON your phone (Termux + browser) — full features
 
 This runs the whole app on your Android phone: scan your photos/files, see
 duplicates, and delete them with the recoverable trash. The app downloads
@@ -108,7 +151,7 @@ cd ~/Doppel && python run.py --root /sdcard --no-open
 
 ---
 
-## Option B — run it on a computer, use it from your phone
+## Option D — run it on a computer, use it from your phone
 
 If you have a PC/laptop available, run Doppel there and open it from your
 phone's browser over the same Wi-Fi:
@@ -123,11 +166,11 @@ own storage.
 
 ---
 
-## Why is there no .apk to install?
+## About the installable app
 
-A true Android APK must be compiled with the Android SDK from Google, which is
-not available in the environment where Doppel is built. The Termux setup above
-gives you the same result — the complete app running on your phone — with one
-extra installation step. If you want a branded APK later, the project is open
-in the repository and can be wrapped (e.g. with a WebView shell) by anyone with
-Android Studio.
+- The APK is a **debug build** (self-signed), which is why Android asks about
+  "unknown apps" — normal for apps installed outside the Play Store.
+- The app contains the exact same Doppel engine as the Termux version,
+  including the recoverable trash and all safety checks.
+- The Termux options remain here as fallback: they run the identical engine
+  and are handy if you prefer the terminal or your device blocks APK installs.
