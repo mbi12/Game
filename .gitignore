@@ -9,3 +9,4 @@ ai-dedup/demo/
 
 # runtime trash folders created by scans
 .ai-dedup-trash/
+ai-dedup/playground/
