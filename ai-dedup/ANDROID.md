@@ -68,20 +68,23 @@ cd ~/Doppel && python run.py --root /sdcard --no-open
   Downloads, documents...). If it doesn't open, try
   `python run.py --root ~/storage/shared --no-open` instead.
 - Doppel never uploads anything. All scanning happens on your phone.
-- The visual look-alike AI works in a lighter mode on phones (no OpenCV);
-  exact and near-duplicate detection are identical to the desktop version.
+- **NumPy is optional.** If Termux's numpy is broken on your device
+  (`cannot locate symbol` errors), the app still runs — it just analyses
+  images a little slower. `pkg upgrade -y` repairs numpy and a broken
+  `curl` whenever you have the data budget.
 
 ### If the download fails
 
-- **`CANNOT LINK EXECUTABLE` or `cannot locate symbol` errors** (from curl,
-  wget, or a library that says "FAILED" in the installer) — your Termux
-  packages are out of sync (common after a partial update). Repair with:
+- **`CANNOT LINK EXECUTABLE` or `cannot locate symbol` errors** — your Termux
+  packages are out of sync (common after a partial update; it can break
+  `curl`, `numpy`, etc.). Repair with:
 
   ```sh
   pkg upgrade -y
   ```
 
-  then run `bash termux-install.sh` again.
+  For Doppel this is only a speed-up: the app runs even when numpy is
+  broken (it falls back to pure-Python mode automatically).
 
 - **The installer seems stuck** — it may be asking a hidden `(y/n)` question.
   Type `y` and press Enter. If nothing happens, press **Ctrl+C** and run

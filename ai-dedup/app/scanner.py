@@ -12,8 +12,6 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import numpy as np
-
 from . import detect
 from .config import IMAGE_EXTS, SCAN_DEFAULTS, SKIP_DIR_NAMES, TEXT_EXTS
 
@@ -157,7 +155,7 @@ def _run_scan_inner(job: ScanJob) -> None:
     phashes: list[int | None] = [None] * n
     shashes: list[int | None] = [None] * n
     dims: list[tuple[int, int] | None] = [None] * n
-    visual_vecs: list[np.ndarray | None] = [None] * n
+    visual_vecs: list[object | None] = [None] * n
 
     def _analyze_one(i: int) -> None:
         path = files[i][0]
@@ -222,21 +220,16 @@ def _run_scan_inner(job: ScanJob) -> None:
     if opts.get("visual_enabled", True):
         vis_idx = [i for i in range(n) if kinds[i] == "image" and visual_vecs[i] is not None]
         if len(vis_idx) >= 2:
-            thr = float(opts.get("visual_threshold", 0.86))
+            thr = float(opts.get("visual_threshold", 0.88))
             loose = max(0.5, thr - 0.12)
-            X = np.stack([visual_vecs[i] for i in vis_idx]).astype(np.float32)
 
-            cand: list[tuple[float, int, int]] = []   # (base score, global i, global j)
-            chunk = 512
-            for s0 in range(0, len(vis_idx), chunk):
-                sims = X[s0:s0 + chunk] @ X.T
-                ii, jj = np.where(sims >= loose)
-                for a, b in zip(ii.tolist(), jj.tolist()):
-                    la, lb = s0 + a, b
-                    if la < lb:
-                        cand.append((float(sims[a, b]), vis_idx[la], vis_idx[lb]))
-            cand.sort(key=lambda t: -t[0])
-            cand = cand[:200_000]
+            # all cosine pairs above the loose floor (NumPy fast path or pure
+            # Python), as (score, global i, global j) sorted strongest first
+            cand = [
+                (s, vis_idx[a], vis_idx[b])
+                for s, a, b in detect.visual_candidate_pairs(
+                    [visual_vecs[i] for i in vis_idx], loose)
+            ]
 
             # ORB verification for pairs that just miss the threshold: strong
             # local-feature agreement (same object/scene under crop/rotation)
@@ -345,8 +338,8 @@ def _run_scan_inner(job: ScanJob) -> None:
                 kind = "visual"
                 vis_members = [i for i in members if visual_vecs[i] is not None]
                 if len(vis_members) >= 2:
-                    sub = np.stack([visual_vecs[i] for i in vis_members])  # type: ignore[misc]
-                    similarity = float((sub @ sub.T).min())
+                    similarity = detect.min_pair_similarity(
+                        [visual_vecs[i] for i in vis_members])  # type: ignore[misc]
                 else:
                     similarity = 0.0
                 if similarity >= 0.93:

@@ -13,31 +13,35 @@ echo "  Doppel - Android (Termux) installer"
 echo "============================================"
 echo
 
-echo "[1/3] Checking Python and libraries..."
+echo "[1/3] Checking Python and Pillow..."
 pkg update -y 2>&1 | tail -1
-pkg install -y python python-numpy python-pillow 2>&1 | tail -1
+pkg install -y python python-pillow 2>&1 | tail -1
 
 echo
-echo "      Verifying:"
+echo "      Verifying (numpy is optional):"
 python - <<'PYEOF'
 import importlib, sys
-ok = True
-for m in ("numpy", "PIL"):
-    try:
-        mod = importlib.import_module(m)
-        print(f"      {m}: OK {getattr(mod, '__version__', '')}")
-    except BaseException as e:
-        ok = False
-        print(f"      {m}: FAILED -> {type(e).__name__}: {e}")
-if not ok:
+
+# Pillow is required
+try:
+    mod = importlib.import_module("PIL")
+    print(f"      Pillow: OK {getattr(mod, '__version__', '')}")
+except BaseException as e:
+    print(f"      Pillow: FAILED -> {type(e).__name__}: {e}")
     print()
-    print("      A library is broken. In Termux this is usually a package")
-    print("      mismatch (it can also break curl), fixed by:")
-    print()
-    print("          pkg upgrade -y")
-    print()
-    print("      Then run 'bash termux-install.sh' again.")
+    print("      Pillow is required. Try:   pkg install -y python-pillow")
     sys.exit(1)
+
+# NumPy is an optional accelerator (the app runs fine without it)
+try:
+    mod = importlib.import_module("numpy")
+    print(f"      numpy:  OK {getattr(mod, '__version__', '')} (fast mode)")
+except BaseException as e:
+    print(f"      numpy:  not usable ({type(e).__name__}) - that is OK!")
+    print("              The app still runs (AI analysis is a bit slower).")
+    print("              To enable fast mode later, fix Termux packages with:")
+    print()
+    print("                  pkg upgrade -y")
 PYEOF
 
 echo
