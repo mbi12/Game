@@ -21,10 +21,23 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--root", default=None,
                         help="Prefill this folder as the scan root in the UI")
+    parser.add_argument("--no-open", action="store_true",
+                        help="Do not open the web browser automatically")
     args = parser.parse_args()
 
     if args.root:
         os.environ["DOPPEL_ROOT"] = os.path.abspath(os.path.expanduser(args.root))
+
+    if not args.no_open:
+        import threading
+        import time
+        import webbrowser
+
+        def _open_browser() -> None:
+            time.sleep(1.5)
+            webbrowser.open(f"http://127.0.0.1:{args.port}/")
+
+        threading.Thread(target=_open_browser, daemon=True).start()
 
     import uvicorn
     uvicorn.run("app.main:app", host=args.host, port=args.port)

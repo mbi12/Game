@@ -38,6 +38,23 @@ server.
 
 ## Quickstart
 
+### Download & run (recommended)
+
+1. Download the app zip (link in the repository release / `dist/` folder).
+2. Unzip it anywhere on the computer whose files you want to clean.
+3. Start it:
+   - **Windows** — double-click `run.bat`
+   - **macOS** — double-click `run.command`
+   - **Linux** — run `bash run.sh`
+4. The first run installs dependencies automatically, then your browser opens
+   at `http://localhost:8000` — that is the app. Keep the terminal window open
+   while using it.
+
+*Requires Python 3.10+ (the launcher will point you to the installer if it is
+missing).*
+
+### Run from source
+
 ```bash
 cd ai-dedup
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
