@@ -18,18 +18,34 @@ itself inside Termux — no file copying needed.
 **Step 1 — open Termux and paste this (install the runtime):**
 
 ```sh
-pkg update && pkg install -y python python-numpy python-pillow curl unzip
+pkg update && pkg install -y python python-numpy python-pillow
 ```
 
-**Step 2 — paste this (download the app and set it up):**
+**Step 2 — paste this (download the app with Python and set it up):**
 
 ```sh
-termux-setup-storage; cd ~ && curl -L -o doppel.zip https://github.com/mbi12/Game/raw/arena/825bca5c-game/dist/Doppel-AI-Duplicate-Cleaner-v1.2.0.zip && unzip -o doppel.zip && cd Doppel && bash termux-install.sh
+cd ~ && python -c "
+import urllib.request, time
+urls=['https://github.com/mbi12/Game/raw/arena/825bca5c-game/dist/Doppel-AI-Duplicate-Cleaner-v1.2.0.zip','https://raw.githubusercontent.com/mbi12/Game/arena/825bca5c-game/dist/Doppel-AI-Duplicate-Cleaner-v1.2.0.zip']
+ok=0
+for u in urls*3:
+    try:
+        urllib.request.urlretrieve(u,'doppel.zip')
+        if open('doppel.zip','rb').read(2)==b'PK': ok=1; print('Download complete'); break
+    except Exception as e: print('retry:',e); time.sleep(2)
+assert ok, 'Download failed'
+"
+```
+
+**Step 3 — unpack and install:**
+
+```sh
+cd ~ && python -m zipfile -e doppel.zip . && cd Doppel && bash termux-install.sh
 ```
 
 If Android shows a file-access dialog, tap **Allow**.
 
-**Step 3 — start the app:**
+**Step 4 — start the app:**
 
 ```sh
 python run.py --root /sdcard --no-open
@@ -37,7 +53,7 @@ python run.py --root /sdcard --no-open
 
 Now open **Chrome** and go to: **http://127.0.0.1:8000**
 
-**Step 4 — make it feel like an app:** in Chrome's menu (⋮) tap **Add to
+**Step 5 — make it feel like an app:** in Chrome's menu (⋮) tap **Add to
 Home screen** — a Doppel icon appears on your phone and opens full-screen.
 
 To stop the app, switch to Termux and press **Ctrl+C** (or close Termux).
@@ -57,17 +73,28 @@ cd ~/Doppel && python run.py --root /sdcard --no-open
 
 ### If the download fails
 
-You can also download the zip in Chrome first (it goes to `Download`), then
-in Termux run:
+- **`CANNOT LINK EXECUTABLE` or SSL errors** — your Termux packages are out of
+  sync (common after a partial update). Repair with:
 
-```sh
-termux-setup-storage
-cp /sdcard/Download/Doppel-AI-Duplicate-Cleaner-*.zip ~ && cd ~ && unzip -o Doppel-AI-Duplicate-Cleaner-*.zip && cd Doppel && bash termux-install.sh
-```
+  ```sh
+  pkg upgrade -y
+  ```
 
-If `cp` says the file is not there, check the name with `ls /sdcard/Download/`
-— some browsers save under a slightly different name; rename it with
-`mv /sdcard/Download/<name> ~/doppel.zip` and `unzip -o ~/doppel.zip`.
+  then retry Step 2. This also fixes a broken `curl`/`wget` if you see
+  `cannot locate symbol` errors from them.
+
+- **Download the zip in Chrome instead** (it goes to the `Download` folder),
+  then copy and unpack it — no `unzip` needed:
+
+  ```sh
+  termux-setup-storage
+  cp /sdcard/Download/Doppel-AI-Duplicate-Cleaner-*.zip ~/doppel.zip
+  cd ~ && python -m zipfile -e doppel.zip . && cd Doppel && bash termux-install.sh
+  ```
+
+  If `cp` says the file is not there, check the real name with
+  `ls /sdcard/Download/` — some browsers save under a slightly different name;
+  copy it with `cp /sdcard/Download/<name> ~/doppel.zip` instead.
 
 ---
 
