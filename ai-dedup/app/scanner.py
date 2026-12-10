@@ -28,7 +28,8 @@ class ScanJob:
             o["workers"] = min(8, os.cpu_count() or 4)
         self.opts = o
         self.phase = "queued"           # queued|walking|hashing|analyzing|clustering|done|error
-        self.counts = {"files": 0, "bytes": 0, "hashed": 0, "images": 0, "texts": 0}
+        self.counts = {"files": 0, "bytes": 0, "hashed": 0, "images": 0, "texts": 0,
+                       "to_analyze": 0, "analyzed": 0}
         self.groups: list[dict] = []
         self.errors: list[str] = []
         self.current = ""
@@ -152,6 +153,8 @@ def _run_scan_inner(job: ScanJob) -> None:
     with job._lock:
         job.phase = "analyzing"
     kinds = [_classify(Path(p).suffix.lower()) for p, _, _ in files]
+    with job._lock:
+        job.counts["to_analyze"] = sum(1 for k in kinds if k in ("image", "text"))
     phashes: list[int | None] = [None] * n
     shashes: list[int | None] = [None] * n
     dims: list[tuple[int, int] | None] = [None] * n
@@ -167,10 +170,14 @@ def _run_scan_inner(job: ScanJob) -> None:
                 visual_vecs[i] = vec
                 with job._lock:
                     job.counts["images"] += 1
+                    job.counts["analyzed"] += 1
+                    job.current = path
             elif kinds[i] == "text":
                 shashes[i] = detect.simhash_file(path)
                 with job._lock:
                     job.counts["texts"] += 1
+                    job.counts["analyzed"] += 1
+                    job.current = path
         except Exception as exc:
             with job._lock:
                 job.errors.append(f"{path}: {exc}")

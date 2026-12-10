@@ -100,9 +100,13 @@ def show_progress(job: ScanJob) -> None:
     last = ""
     while job.phase not in ("done", "error"):
         s = job.status()
+        c = s["counts"]
+        if s["phase"] == "analyzing" and c.get("to_analyze"):
+            extra = f"analysed {c.get('analyzed', 0):,}/{c['to_analyze']:,}"
+        else:
+            extra = f"hashed {c['hashed']:,}"
         line = (f"  {spinner[i % 4]} {s['phase']:<11} "
-                f"{s['counts']['files']:,} files, {fmt_bytes(s['counts']['bytes'])}, "
-                f"analysed {s['counts']['hashed']:,}")
+                f"{c['files']:,} files, {fmt_bytes(c['bytes'])}, {extra}")
         if line != last:
             print("\r" + line[:90], end="", flush=True)
             last = line

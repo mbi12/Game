@@ -167,11 +167,15 @@ function renderProgress(job) {
   let pct = 5;
   if (job.phase === "walking") pct = Math.min(30, 5 + Math.log2(1 + c.files) * 3);
   else if (job.phase === "hashing") pct = 30 + (c.files ? (c.hashed / c.files) * 50 : 0);
-  else if (job.phase === "analyzing") pct = 85;
+  else if (job.phase === "analyzing")
+    pct = c.to_analyze ? 80 + (c.analyzed / c.to_analyze) * 15 : 85;
   else if (job.phase === "clustering") pct = 95;
   $("#progress-bar").style.width = `${pct}%`;
   $("#progress-detail").textContent =
     `${c.files.toLocaleString()} files · ${fmtBytes(c.bytes)} · hashed ${c.hashed.toLocaleString()}` +
+    (job.phase === "analyzing" && c.to_analyze
+      ? ` · analysed ${c.analyzed.toLocaleString()} of ${c.to_analyze.toLocaleString()} photos/texts`
+      : "") +
     (job.current ? ` · ${job.current}` : "");
 }
 

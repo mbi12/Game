@@ -356,27 +356,95 @@ def vec_dot(a, b) -> float:
     return sum(x * y for x, y in zip(a, b))
 
 
+# ---- banded Simhash-style signature for fast candidate search ---------------
+
+_SIG_BITS = 24
+_BANDS = 8
+_BITS_PER_BAND = 3  # 8 bands x 3 bits = 24 signature bits
+_SIG_PROJS: list[list[float]] | None = None
+
+
+def _sig_projections() -> list[list[float]]:
+    global _SIG_PROJS
+    if _SIG_PROJS is None:
+        import random as _rnd
+
+        rng = _rnd.Random(20260501)
+        _SIG_PROJS = [
+            [rng.uniform(-1.0, 1.0) for _ in range(32)] for _ in range(_SIG_BITS)
+        ]
+    return _SIG_PROJS
+
+
+def _signature(vec) -> int:
+    """24-bit signature from sign of fixed random projections of a pooled vec."""
+    d = len(vec)
+    k = 32
+    if d > k:
+        step = d / k
+        rv = [
+            sum(float(vec[t]) for t in range(int(b * step), max(int(b * step) + 1, int((b + 1) * step))))
+            for b in range(k)
+        ]
+    else:
+        rv = [float(x) for x in vec]
+    projs = _sig_projections()
+    sig = 0
+    for bit in range(_SIG_BITS):
+        p = projs[bit]
+        s = 0.0
+        for t in range(len(rv)):
+            s += rv[t] * p[t]
+        if s >= 0:
+            sig |= 1 << bit
+    return sig
+
+
 def visual_candidate_pairs(vecs: list, loose: float, cap: int = 200_000):
-    """All index pairs (score, i, j) with cosine >= loose, sorted desc."""
+    """Index pairs (score, i, j) with cosine >= loose, sorted desc.
+
+    Small inputs score every pair exactly. Larger ones use banded Simhash-style
+    signatures to pick candidates, then score only those exactly — linear memory
+    and roughly linear time, instead of comparing every possible pair (which
+    froze for minutes-to-hours on phone-sized photo collections).
+    """
     m = len(vecs)
     pairs: list[tuple[float, int, int]] = []
-    if HAS_NUMPY and vecs and isinstance(vecs[0], np.ndarray):
-        X = np.stack(vecs).astype(np.float32)
-        chunk = 512
-        for s0 in range(0, m, chunk):
-            sims = X[s0:s0 + chunk] @ X.T
-            ii, jj = np.where(sims >= loose)
-            for a, b in zip(ii.tolist(), jj.tolist()):
-                la, lb = s0 + a, b
-                if la < lb:
-                    pairs.append((float(sims[a, b]), la, lb))
+    if m < 2:
+        return pairs
+
+    def _score(cand: list[tuple[int, int]]) -> None:
+        for i, j in cand:
+            s = vec_dot(vecs[i], vecs[j])
+            if s >= loose:
+                pairs.append((s, i, j))
+
+    if m <= 400:
+        _score([(i, j) for i in range(m) for j in range(i + 1, m)])
     else:
-        for i in range(m):
-            vi = vecs[i]
-            for j in range(i + 1, m):
-                s = vec_dot(vi, vecs[j])
-                if s >= loose:
-                    pairs.append((s, i, j))
+        sigs = [_signature(v) for v in vecs]
+        buckets: dict[tuple[int, int], list[int]] = {}
+        for idx, sig in enumerate(sigs):
+            for b in range(_BANDS):
+                key = (b, (sig >> (b * _BITS_PER_BAND)) & ((1 << _BITS_PER_BAND) - 1))
+                buckets.setdefault(key, []).append(idx)
+        seen: set[tuple[int, int]] = set()
+        cand: list[tuple[int, int]] = []
+        for members in buckets.values():
+            for a in range(len(members)):
+                for b in range(a + 1, len(members)):
+                    i, j = members[a], members[b]
+                    key = (i, j) if i < j else (j, i)
+                    if key not in seen:
+                        seen.add(key)
+                        cand.append(key)
+                        if len(cand) >= cap:
+                            break
+                if len(cand) >= cap:
+                    break
+            if len(cand) >= cap:
+                break
+        _score(cand)
     pairs.sort(key=lambda t: -t[0])
     return pairs[:cap]
 
