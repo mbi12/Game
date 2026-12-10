@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doppel — AI Duplicate Cleaner</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='4' width='16' height='16' rx='4' fill='%234f8cff'/%3E%3Crect x='12' y='12' width='16' height='16' rx='4' fill='%232dd4bf' opacity='.85'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="3" y="3" width="16" height="16" rx="4" fill="#4f8cff"/>
+      <rect x="13" y="13" width="16" height="16" rx="4" fill="#2dd4bf" opacity=".9"/>
+    </svg>
+    <div>
+      <h1>Doppel</h1>
+      <p class="tagline">AI duplicate cleaner &middot; exact &amp; near-duplicate detection</p>
+    </div>
+  </div>
+  <nav class="top-actions">
+    <button id="btn-newscan" class="btn ghost hidden">New scan</button>
+    <button id="btn-trash" class="btn ghost">Trash <span id="trash-badge" class="badge-count hidden">0</span></button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ SETUP ============ -->
+  <section id="setup" class="card">
+    <h2>Scan a folder</h2>
+    <p class="hint">Choose a root folder or drive to scan. The app reads files directly from this machine — nothing is uploaded.</p>
+    <div class="row">
+      <div class="field grow">
+        <label for="root-path">Root folder</label>
+        <div class="input-group">
+          <input id="root-path" type="text" spellcheck="false" placeholder="/path/to/folder">
+          <button id="btn-browse" class="btn ghost">Browse&hellip;</button>
+        </div>
+      </div>
+    </div>
+    <details class="options">
+      <summary>Options</summary>
+      <div class="opt-grid">
+        <div class="field">
+          <label for="opt-threshold">AI similarity — <span id="threshold-label">balanced</span></label>
+          <input id="opt-threshold" type="range" min="1" max="14" value="6">
+          <div class="range-ends"><span>strict</span><span>loose</span></div>
+        </div>
+        <div class="field">
+          <label for="opt-minsize">Minimum file size</label>
+          <select id="opt-minsize">
+            <option value="1" selected>any size</option>
+            <option value="4096">4 KB</option>
+            <option value="65536">64 KB</option>
+            <option value="1048576">1 MB</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="check"><input id="opt-hidden" type="checkbox"> Include hidden files &amp; folders</label>
+        </div>
+      </div>
+    </details>
+    <div class="row end">
+      <button id="btn-scan" class="btn primary big">Scan for duplicates</button>
+    </div>
+  </section>
+
+  <!-- ============ PROGRESS ============ -->
+  <section id="progress" class="card hidden">
+    <h2 id="phase-label">Scanning&hellip;</h2>
+    <div class="progress-track"><div id="progress-bar" class="progress-fill"></div></div>
+    <p id="progress-detail" class="hint mono"></p>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results" class="hidden">
+    <div class="stats" id="stats"></div>
+    <div class="toolbar card">
+      <div class="filters" id="filters">
+        <button class="chip active" data-filter="all">All</button>
+        <button class="chip" data-filter="image">Images</button>
+        <button class="chip" data-filter="text">Text</button>
+        <button class="chip" data-filter="other">Other</button>
+      </div>
+      <div class="spacer"></div>
+      <select id="sort" class="small-select">
+        <option value="savings">Biggest savings</option>
+        <option value="count">Most copies</option>
+      </select>
+      <button id="btn-delete" class="btn danger">Delete selected (0)</button>
+    </div>
+    <div id="groups"></div>
+    <p id="scan-errors" class="hint warn hidden"></p>
+  </section>
+
+  <!-- ============ EMPTY STATE ============ -->
+  <section id="empty" class="empty hidden">
+    <svg viewBox="0 0 64 64" class="empty-icon" aria-hidden="true">
+      <circle cx="27" cy="27" r="16" fill="none" stroke="currentColor" stroke-width="4"/>
+      <line x1="39" y1="39" x2="55" y2="55" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <h2>No duplicates found</h2>
+    <p class="hint">This folder is clean. Try a looser AI similarity setting or scan a bigger folder.</p>
+  </section>
+</main>
+
+<!-- ============ BROWSE DIALOG ============ -->
+<dialog id="dlg-browse">
+  <form method="dialog" class="dlg">
+    <header class="dlg-head">
+      <h3>Choose a folder</h3>
+      <button class="icon-btn" value="cancel" aria-label="Close">&times;</button>
+    </header>
+    <div class="breadcrumb mono" id="browse-crumbs"></div>
+    <div class="browse-list" id="browse-list"></div>
+    <footer class="dlg-foot">
+      <button class="btn ghost" id="browse-up" type="button">Up</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn primary" id="browse-choose" type="button">Use this folder</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ TRASH DIALOG ============ -->
+<dialog id="dlg-trash">
+  <form method="dialog" class="dlg">
+    <header class="dlg-head">
+      <h3>Trash — recoverable deleted files</h3>
+      <button class="icon-btn" value="cancel" aria-label="Close">&times;</button>
+    </header>
+    <div class="trash-list" id="trash-list"></div>
+    <footer class="dlg-foot">
+      <button class="btn ghost" id="trash-empty" type="button">Empty trash (permanent)</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" value="cancel">Close</button>
+      <button class="btn primary" id="trash-restore-all" type="button">Restore all</button>
+    </footer>
+  </form>
+</dialog>
+
+<!-- ============ CONFIRM DIALOG ============ -->
+<dialog id="dlg-confirm">
+  <form method="dialog" class="dlg small">
+    <header class="dlg-head"><h3 id="confirm-title">Confirm</h3></header>
+    <p id="confirm-body" class="hint"></p>
+    <footer class="dlg-foot">
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn danger" id="confirm-danger" type="button">Delete</button>
+      <button class="btn primary" id="confirm-ok" type="button">OK</button>
+    </footer>
+  </form>
+</dialog>
+
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

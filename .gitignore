@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# generated demo data for the duplicate cleaner
+ai-dedup/demo/
+
+# runtime trash folders created by scans
+.ai-dedup-trash/
